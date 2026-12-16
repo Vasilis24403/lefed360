@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2a2e"><title>C3 Patrol Control</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#1d2a2e;--panel:#26373c;--line:#3a5058;--txt:#e8e2d0;--mut:#9fb0a8;--ok:#8fbf7a;--warn:#f0a030;--bad:#e5483a;--blue:#5aa9d6}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 "Trebuchet MS",system-ui,sans-serif;overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:52px}
+button.pri{background:var(--ok);color:#10200c;border:0;font-weight:700}
+button.bad{background:var(--bad);color:#fff;border:0;font-weight:700}
+button.on{outline:2px solid var(--warn)}
+input,select,textarea{background:#16222500;background:#162225;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+#login{padding:calc(24px + env(safe-area-inset-top)) 20px;max-width:460px;margin:auto}
+#login h1{font-size:28px;margin:0 0 4px}#login p{color:var(--mut)}
+#app{display:none;height:100%;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header b{flex:1}#mgrs{font-family:Consolas,monospace;font-size:13px;color:var(--warn)}
+main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;display:none}.view.act{display:flex;flex-direction:column}
+#map{flex:1;min-width:0;min-height:0;background:#2b3d42}
+nav{display:flex;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none}nav button.act{color:var(--warn);font-weight:700}
+.bar{display:flex;gap:6px;padding:6px;overflow-x:auto;background:var(--panel)}.bar>*{flex:none;width:auto}
+#log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.m{white-space:pre-wrap;max-width:85%;padding:8px 10px;border-radius:10px;background:var(--panel)}.m.me{align-self:flex-end;background:#35523f}
+.m.ord{border-left:4px solid var(--warn)}.m.sos{border-left:4px solid var(--bad);background:#4a2420}
+.m small{display:block;color:var(--mut);font-size:11px}
+.compose{display:flex;gap:6px;padding:6px;background:var(--panel)}.compose input[type=text]{flex:1}.compose button{width:46px;padding:0}
+.lbl{background:var(--bg);color:var(--txt);border:1px solid var(--ok);border-radius:6px;padding:1px 6px;font-weight:700;font-size:12px;white-space:nowrap;transform:translate(-50%,-56px);position:absolute}
+.lbl.sos{border-color:var(--bad);color:#fff;background:var(--bad)}
+.ico{width:32px;height:32px;border-radius:50%;background:var(--panel);border:3px solid var(--ok);display:flex;align-items:center;justify-content:center;margin:-16px 0 0 -16px;font-size:16px}.ico.sos{background:var(--bad)}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nato{margin:-19px 0 0 -24px;width:48px;height:37px;line-height:0}.nato svg{display:block}#v-req{overflow:auto}nav button{min-height:58px;font-size:16px}
+.panel{padding:14px;overflow:auto}.panel label{display:block;margin:10px 0 4px;color:var(--mut)}
+#sos{display:grid;gap:14px;padding:16px;grid-template-columns:1fr}#sos button{min-height:110px;font-size:22px}
+#toast{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:9999;display:none;padding:12px;border-radius:10px;background:var(--warn);color:#1a1100;font-weight:700}
+#toast.sos{background:var(--bad);color:#fff}
+.crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;z-index:500;pointer-events:none;border:2px solid var(--warn);border-radius:50%;opacity:.8}
+#teams{position:absolute;left:0;top:0;bottom:0;width:136px;z-index:800;overflow:auto;background:#1d2a2e;border-right:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:6px}
+#teams.hide{display:none}
+.tm{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}.tm.sos{border-color:var(--bad);background:#4a2420}.tm small{display:block;color:var(--mut)}.tm button{min-height:32px;padding:4px 8px;margin-top:4px;width:100%}
+#sheet{display:none;position:absolute;inset:0;z-index:1000;background:var(--bg);overflow:auto}
+header button{min-height:36px;padding:4px 10px}
+body.night{--bg:#140505;--panel:#220a0a;--line:#4a1818;--txt:#ff9b8f;--mut:#a8574d;--ok:#d9534a;--warn:#ff7a3d}
+body.night .leaflet-tile-pane{filter:brightness(.45) sepia(1) hue-rotate(-35deg) saturate(3)}
+body.night .leaflet-control-layers,body.night .leaflet-popup-content-wrapper,body.night .leaflet-popup-tip{background:#220a0a;color:#ff9b8f}
+.mk{width:46px;height:46px;margin:-23px 0 0 -23px;line-height:0}[hidden]{display:none!important}
+#mk{position:absolute;right:10px;bottom:22px;z-index:900;box-shadow:0 2px 8px #0008}
+#mkmenu{display:none;position:absolute;right:10px;bottom:84px;z-index:900;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:220px;overflow:hidden}
+.mki{display:flex;gap:10px;align-items:center;padding:6px 12px;min-height:54px;border-bottom:1px solid var(--line)}.mki .s,.rpsy{width:44px;height:34px;line-height:0;flex:none}
+#placebar{display:none;position:absolute;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:2px solid var(--warn);padding:8px;gap:8px;align-items:center}#placebar span{flex:1}
+.rpl{max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:4px}.rpi{display:flex;gap:10px;align-items:center;padding:6px 10px;min-height:48px;border-bottom:1px solid var(--line)}.rpb{width:100%;text-align:left}
+</style></head><body>
+<div id="toast"></div>
+<section id="login">
+ <h1>C3 Patrol Control</h1><p>Command, control, communications.</p>
+ <label>Role</label><select id="role"><option value="admin">Command (admin)</option><option value="user">Patrol (user)</option></select>
+ <div id="pickWrap" style="display:none"><label>Your patrol</label><select id="pick"></select></div>
+ <label>Start position</label><select id="gpsMode"><option value="gps">Use phone GPS</option><option value="sim">Simulated (demo)</option></select>
+ <label>PIN</label><input id="pin" type="password" inputmode="numeric" placeholder="4+ digits (first login creates it)"><p style="margin-top:20px"><button class="pri" id="go" style="width:100%">Enter</button></p>
+ <p style="font-size:12px">Demo build: devices sync through this browser only. For real multi-device use, connect a server (see notes).</p>
+</section>
+<div id="app">
+ <header><button id="tgl">☰ Teams</button><button id="night">🌙</button><b id="who"></b><span id="mgrs">--</span></header>
+ <main>
+  <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
+  <div class="view" id="v-chat"><div class="bar"><select id="to"></select></div><div id="log"></div>
+   <div class="compose"><button id="fileB">📎</button><input type="file" id="file" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send">➤</button></div></div>
+  <div class="view" id="v-req"></div>
+ </main>
+ <nav><button data-v="map" class="act">Map</button><button data-v="chat">Chat</button><button data-v="req" id="navreq"></button></nav>
+</div>
+<script>
+// ---------- MGRS ----------
+function toMGRS(lat,lon){
+ lat=Math.max(-80,Math.min(84,lat));const z=Math.floor((lon+180)/6)+1,a=6378137,e2=.00669437999014,ep2=e2/(1-e2),k0=.9996,d=Math.PI/180;
+ const p=lat*d,l=(lon-((z-1)*6-180+3))*d,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p),N=a/Math.sqrt(1-e2*s*s),T=t*t,C=ep2*c*c,A=c*l;
+ const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*p-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*p)-35*e2**3/3072*Math.sin(6*p));
+ const x=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+5e5;
+ let y=k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));if(lat<0)y+=1e7;
+ const band="CDEFGHJKLMNPQRSTUVWX"[Math.min(19,Math.floor((lat+80)/8))],cols=["ABCDEFGH","JKLMNPQR","STUVWXYZ"][(z-1)%3],rows="ABCDEFGHJKLMNPQRSTUV";
+ const col=cols[Math.floor(x/1e5)-1],row=rows[(Math.floor(y/1e5)+(z%2?0:5))%20],pad=n=>String(Math.floor(n%1e5)).padStart(5,"0");
+ return `${z}${band} ${col}${row} ${pad(x)} ${pad(y)}`}
+// ---------- State / transport ----------
+const bc=new BroadcastChannel("c3-demo"),$=id=>document.getElementById(id);
+const base=[40.6401,22.9444];
+let patrols={ALPHA:{men:4,role:"Recon",names:["Sgt. Papas","Cpl. Nikou","Pvt. Ioan","Pvt. Dima"],pos:[40.646,22.94]},
+ BRAVO:{men:6,role:"Infantry",names:["Lt. Kosta","Sgt. Ilias","Cpl. Reza","Pvt. Mark","Pvt. Leo","Pvt. Sam"],pos:[40.636,22.952]},
+ CHARLIE:{men:3,role:"Medic",names:["Sgt. Elena","Cpl. Tomas","Pvt. Ari"],pos:[40.632,22.934]}};
+let me={role:"admin",name:"COMMAND"},sos={},layers={},mode=null,tmp=[],map,msgs=[],logAll=[],marks={},pm=null,ci={min:0,last:Date.now(),warned:false};
+const STAT={Moving:'#8fbf7a',Halted:'#5aa9d6','In contact':'#e5483a','Low supplies':'#f0a030'},ROLEICO=r=>/recon/i.test(r)?'🔭':/medic/i.test(r)?'✚':/inf/i.test(r)?'🪖':'▲',ago=t=>{if(!t)return'no data';const x=Math.round((Date.now()-t)/1e3);return x<90?x+'s ago':Math.round(x/60)+' min ago'};
+const send=o=>{o.role=me.role;o.from=me.name;o.ts=Date.now();bc.postMessage(o);handle(o,true)};
+bc.onmessage=e=>handle(e.data,false);
+const forMe=o=>!o.to||o.to==="ALL"||o.to===me.name||o.from===me.name;
+function toast(t,c){const e=$("toast");e.textContent=t;e.className=c||"";e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",6000);navigator.vibrate&&navigator.vibrate(c==="sos"?[300,100,300]:100)}
+function handle(o,mine){
+
+ if(["order","route","danger","team","delteam"].includes(o.t)&&o.role!=="admin")return;
+ if(o.t==="clear"&&o.who!==o.from&&o.role!=="admin")return;
+ const P=patrols[o.from];if(P)P.seen=o.ts;
+ if(o.t!=="pos")logAll.push([new Date(o.ts).toISOString(),o.from,o.t,o.to||"",String(o.text||o.kind||o.status||o.notes||o.m||"").replace(/\s+/g," ")]);
+ if(o.t==="pos"){if(P){P.pos=o.pos;P.trail=(P.trail||[]).concat([o.pos]).slice(-80)}drawPatrols()}
+ else if(o.t==="status"){if(P)P.status=o.status;drawPatrols();if(me.role==="admin"&&!mine&&o.status==="In contact")toast(o.from+" is IN CONTACT","sos")}
+ else if(o.t==="timer"){if(P){P.ci=o.min;P.due=o.min?o.ts+o.min*6e4:0;P.alerted=false}}
+ else if(o.t==="checkin"){if(P){P.due=P.ci?o.ts+P.ci*6e4:0;P.alerted=false}if(sos[o.from]&&sos[o.from].kind==="OVERDUE CHECK-IN")delete sos[o.from];drawPatrols()}
+ else if(o.t==="sitrep"){if(forMe(o)){L_sit(o);if(!mine)toast("Contact report from "+o.from+" at "+o.m,"sos")}}
+ else if(o.t==="mark"){const old=marks[o.id];if(old&&own(old)!==own(o)&&o.role!=="admin")return;marks[o.id]=o;drawMarks();if(o.kind==="medevac"){const k=own(o);if(/Completed/.test((o.f||{}).status||""))delete sos[k];else sos[k]={from:k,kind:"MEDEVAC 9-LINE",pos:o.pos,m:o.m};drawPatrols()}if(!mine&&!old)toast(MKL[o.kind]+" reported by "+o.from+" at "+o.m,o.kind==="aed"?"":"sos")}
+ else if(o.t==="unmark"){const old=marks[o.id];if(old&&(own(old)===o.from||o.role==="admin")){if(old.kind==="medevac"){delete sos[own(old)];drawPatrols()}delete marks[o.id];drawMarks()}}
+ else if(o.t==="route"){if(!forMe(o))return;drawRoute(o);if(!mine)toast("New route from "+o.from+": "+o.a+" → "+o.b)}
+ else if(o.t==="danger"){drawDanger(o);if(!mine)toast("DANGER AREA marked: "+o.m,"sos")}
+ else if(o.t==="sos"){sos[o.from]=o;drawPatrols();if(me.role==="admin"&&!mine){toast(o.kind+" requested by "+o.from+" at "+o.m,"sos");map.flyTo(o.pos,15)}}
+ else if(o.t==="team"){if(o.old&&o.old!==o.key){delete patrols[o.old];if(sos[o.old]){sos[o.key]=sos[o.old];delete sos[o.old]}}patrols[o.key]=o.data;refreshTo();drawPatrols()}
+ else if(o.t==="delteam"){delete patrols[o.key];delete sos[o.key];refreshTo();drawPatrols()}
+ else if(o.t==="clear"){delete sos[o.who];drawPatrols()}
+ if(["msg","order","sos","route","sitrep","mark"].includes(o.t)&&forMe(o)){msgs.push(o);addMsg(o)}
+}
+// ---------- NATO (APP-6) symbols ----------
+const NICON=r=>{r=String(r);
+ if(/mech/i.test(r))return '<path d="M6 12L54 44M54 12L6 44"/><ellipse cx="30" cy="28" rx="13" ry="7"/>';
+ if(/inf/i.test(r))return '<path d="M6 12L54 44M54 12L6 44"/>';
+ if(/recon|scout/i.test(r))return '<path d="M6 44L54 12"/>';
+ if(/med/i.test(r))return '<path d="M30 17V39M19 28H41" stroke="#d00" stroke-width="5"/>';
+ if(/anti|\bat\b/i.test(r))return '<path d="M18 40L30 18L42 40"/>';
+ if(/armo|tank/i.test(r))return '<ellipse cx="30" cy="28" rx="15" ry="8"/>';
+ if(/mortar/i.test(r))return '<circle cx="30" cy="30" r="4.5" fill="#000"/><path d="M30 25V14"/>';
+ if(/art/i.test(r))return '<circle cx="30" cy="28" r="4.5" fill="#000"/>';
+ if(/air/i.test(r))return '<path d="M14 40A16 18 0 0 1 46 40"/>';
+ if(/eng/i.test(r))return '<path d="M18 22V33H42V22"/>';
+ if(/sig|comm/i.test(r))return '<path d="M16 20L26 36L34 20L44 36"/>';
+ return ""};
+const NECH=n=>n<=3?'<circle cx="30" cy="6" r="3"/><path d="M26 11L34 1"/>':n<=9?'<circle cx="30" cy="6" r="2.6" fill="#000"/>':n<=19?'<circle cx="25" cy="6" r="2.6" fill="#000"/><circle cx="35" cy="6" r="2.6" fill="#000"/>':n<=49?'<circle cx="22" cy="6" r="2.6" fill="#000"/><circle cx="30" cy="6" r="2.6" fill="#000"/><circle cx="38" cy="6" r="2.6" fill="#000"/>':'<path d="M30 0V11"/>';
+const nato=(p,ne)=>`<svg viewBox="0 0 60 46" width="100%" height="100%" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="12" width="48" height="32" fill="#80e0ff"/>${NICON(p.role)}${ne?"":NECH(p.men)}</svg>`;
+const contactSym=armed=>armed?'<svg viewBox="0 0 60 56" width="40" height="37" stroke="#000" stroke-width="2.5"><polygon points="30,3 57,28 30,53 3,28" fill="#ff8080"/></svg>':'<svg viewBox="0 0 60 56" width="40" height="37" stroke="#000" stroke-width="2.5"><g fill="#ffff80"><circle cx="21" cy="19" r="11"/><circle cx="39" cy="19" r="11"/><circle cx="21" cy="37" r="11"/><circle cx="39" cy="37" r="11"/></g><rect x="20" y="18" width="20" height="20" fill="#ffff80" stroke="none"/></svg>';
+const ROLES=["Infantry","Mechanized infantry","Armor","Recon","Artillery","Mortar","Anti-tank","Air defense","Engineer","Signal","Medic"],HD=["N","NE","E","SE","S","SW","W","NW","Unknown"];
+const hsym=(p,ne)=>`<svg viewBox="0 0 60 62" width="100%" height="100%" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><g transform="translate(0 9)"><polygon points="30,3 57,28 30,53 3,28" fill="#ff8080"/><g transform="translate(30 28) scale(.6) translate(-30 -28)">${NICON(p.role)}</g></g>${ne?"":NECH(p.men)}</svg>`;
+const SVGX=(inner,stk)=>`<svg viewBox="0 0 60 56" width="100%" height="100%" stroke="${stk||"#000"}" stroke-width="2.5" stroke-linejoin="round">${inner}</svg>`;
+const MKL={enemy:"Enemy unit",drone:"Drone",ied:"IED",minefield:"Minefield",aed:"AED",medevac:"MEDEVAC 9-line"},FL={role:"Role",size:"Personnel",vehicles:"Vehicles",strength:"Strength",activity:"Activity",heading:"Heading",conf:"Confidence",status:"Status",type:"Type",count:"Count",alt:"Altitude",freq:"2 Freq / call sign",pa:"3 Urgent (A)",pb:"3 Urgent-surgical (B)",pc:"3 Priority (C)",pd:"3 Routine (D)",pe:"3 Convenience (E)",equip:"4 Special equipment",litter:"5 Litter patients",amb:"5 Ambulatory patients",sec:"6 Security at site",mark:"7 Site marking",nat:"8 Patients",nbc:"9 Contamination",terrain:"9 Terrain"};
+const FORMS={
+ enemy:[["role","Role","role","Infantry"],["size","Size: personnel (estimate)","number",5],["vehicles","Vehicles","number",0],["strength","Strength","sel",["Weak","Reduced","Full strength","Reinforced"],"Full strength"],["activity","Activity","sel",["Stationary","Moving","Digging in","Attacking","Withdrawing"]],["heading","Heading","sel",HD],["conf","Confidence","sel",["Confirmed","Probable","Possible"]],["notes","Notes","text"]],
+ drone:[["type","Type","sel",["Quadcopter / FPV","Fixed-wing","Loitering munition","Unknown"]],["count","Count","number",1],["alt","Altitude","sel",["Low","Medium","High"]],["heading","Heading","sel",HD],["conf","Confidence","sel",["Confirmed","Probable","Possible"]],["notes","Notes","text"]],
+ ied:[["type","Type","sel",["Roadside","Buried","Vehicle-borne","Unknown"]],["status","Status","sel",["Suspected","Confirmed"]],["notes","Notes","text"]],
+ minefield:[["type","Type","sel",["Anti-personnel","Anti-tank","Mixed","Unknown"]],["status","Status","sel",["Suspected","Confirmed"]],["notes","Notes","text"]],
+ aed:[["notes","Location / carried by","text"]],
+ medevac:[["freq","2. Radio frequency, call sign, suffix","text","@call"],
+  ["pa","3. Patients: Urgent (A)","number",0],["pb","Urgent-surgical (B)","number",0],["pc","Priority (C)","number",0],["pd","Routine (D)","number",0],["pe","Convenience (E)","number",0],
+  ["equip","4. Special equipment","sel",["None","Hoist","Extraction equipment","Ventilator"]],
+  ["litter","5. Litter patients","number",0],["amb","Ambulatory (walking) patients","number",0],
+  ["sec","6. Security at pickup site","sel",["N – No enemy troops","P – Possibly enemy","E – Enemy in area, use caution","X – Enemy in area, armed escort required"]],
+  ["mark","7. Pickup site marking","sel",["Panels","Pyro signal","Smoke signal","None","Other"]],
+  ["nat","8. Patient nationality and status","sel",["Own military","Own civilian","Allied military","Other civilian","Enemy prisoner of war"]],
+  ["nbc","9. Contamination","sel",["None","Nuclear","Biological","Chemical"]],["terrain","9. Terrain / obstacles at site","text"],["notes","Notes: wounds, injuries, illness","text"]]};
+const DW=k=>k==="enemy"?"Neutralized":k==="medevac"?"Completed":"Cleared",own=x=>x.by||x.from,cen=ps=>[ps.reduce((a,p)=>a+p[0],0)/ps.length,ps.reduce((a,p)=>a+p[1],0)/ps.length];
+const mkSym=m=>{const f=m.f||{};
+ if(m.kind==="enemy")return hsym({role:f.role,men:+f.size||1});
+ if(m.kind==="drone")return SVGX('<polygon points="4,44 30,6 56,44" fill="#ff8080"/><text x="30" y="38" text-anchor="middle" font-size="14" font-weight="800" fill="#000" stroke="none">UAV</text>');
+ if(m.kind==="ied")return SVGX('<polygon points="30,4 57,52 3,52" fill="#ffd040" stroke="#c00"/><text x="30" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#000" stroke="none">IED</text>');
+ if(m.kind==="aed")return SVGX('<rect x="5" y="8" width="50" height="40" rx="8" fill="#1fa05a"/><text x="30" y="35" text-anchor="middle" font-size="19" font-weight="800" fill="#fff" stroke="none">AED</text>');
+ if(m.kind==="medevac")return SVGX('<rect x="6" y="6" width="48" height="44" rx="6" fill="#fff"/><path d="M30 14V42M16 28H44" stroke="#d00" stroke-width="9"/>');
+ return ""};
+const mkLabel=m=>{const f=m.f||{};return m.kind==="enemy"?`${esc(f.role)} ×${esc(f.size)} · ${esc(f.strength)}`:m.kind==="drone"?`UAV ×${esc(f.count)}`:m.kind==="medevac"?`MEDEVAC ×${["pa","pb","pc","pd","pe"].reduce((a,k)=>a+(+f[k]||0),0)}`:m.kind==="ied"?`IED · ${esc(f.status||"")}`:"AED"};
+const mkText=o=>o.kind==="medevac"?"MEDEVAC 9-LINE\n1 Location: "+o.m+"\n"+Object.entries(o.f).map(([k,v])=>(FL[k]||k)+": "+v).join("\n"):`${MKL[o.kind]}: ${Object.entries(o.f).filter(([k])=>k!=="notes").map(([k,v])=>v).join(" · ")}${o.f.notes?" — "+o.f.notes:""} at ${o.m}`;
+function mkPopup(m){const f=m.f||{},rows=Object.entries(f).filter(([k])=>k!=="notes").map(([k,v])=>`${esc(FL[k]||k)}: ${esc(v)}`).join("<br>"),can=me.role==="admin"||own(m)===me.name;
+ return `<b>${MKL[m.kind]}</b><br>${rows}${f.notes?"<br><i>"+esc(f.notes)+"</i>":""}<br><code>${m.m}</code><br><small>by ${esc(own(m))} · ${ago(m.ts)}</small>`+(can&&m.kind!=="aed"?`<br><button onclick="mkAct('${m.id}','done')">${DW(m.kind)}</button> <button onclick="mkAct('${m.id}','del')">Delete</button>`:can?`<br><button onclick="mkAct('${m.id}','del')">Delete</button>`:"")}
+function drawMarks(){if(!layers.k)return;layers.k.clearLayers();
+ for(const id in marks){const m=marks[id],f=m.f||{},done=/Cleared|Neutralized|Completed/.test(f.status||""),pop=mkPopup(m);
+  if(m.kind==="minefield"){L.polygon(m.poly,{color:done?"#8fbf7a":"#e5483a",weight:3,dashArray:"8 6",fillOpacity:done?.08:.2}).bindPopup(pop).addTo(layers.k);
+   L.marker(cen(m.poly),{icon:L.divIcon({className:"",html:`<div class="lbl" style="border-color:#e5483a;transform:translate(-50%,-50%)">MINEFIELD · ${esc(f.type||"")}${done?" · CLEARED":""}</div>`,iconSize:[0,0]})}).bindPopup(pop).addTo(layers.k)}
+  else L.marker(m.pos,{opacity:done?.45:1,icon:L.divIcon({className:"",html:`<div class="mk">${mkSym(m)}</div><div class="lbl" style="border-color:#e5483a">${mkLabel(m)}${done?" · "+f.status:""}</div>`,iconSize:[0,0]})}).bindPopup(pop).addTo(layers.k)}}
+function mkAct(id,a){const m=marks[id];if(!m)return;if(a==="del"){send({t:"unmark",id});return}
+ const n={...m,t:"mark",f:{...m.f,status:DW(m.kind)}};n.text=mkText(n);send(n)}
+function rolePick(id,val,hostile){return `<div class="rp" id="${id}" data-v="${esc(val)}"><button type="button" class="rpb">☰ <span>${esc(val)}</span></button><div class="rpl" hidden>${ROLES.map(r=>`<div class="rpi" data-r="${r}"><span class="rpsy">${hostile?hsym({role:r},1):nato({role:r},1)}</span>${r}</div>`).join("")}</div></div>`}
+function wireRole(id){const e=$(id),l=e.querySelector(".rpl");e.querySelector(".rpb").onclick=()=>{l.hidden=!l.hidden};
+ e.querySelectorAll(".rpi").forEach(i=>i.onclick=()=>{e.dataset.v=i.dataset.r;e.querySelector(".rpb span").textContent=i.dataset.r;l.hidden=true})}
+function fld(r,kind){const [id,lb,ty,a,b]=r;let h;
+ if(ty==="role")h=rolePick("f_"+id,a,kind==="enemy");
+ else if(ty==="sel")h=`<select id="f_${id}">${a.map(x=>`<option${x===b?" selected":""}>${x}</option>`).join("")}</select>`;
+ else if(ty==="number")h=`<input id="f_${id}" type="number" min="0" value="${a}">`;
+ else h=`<input id="f_${id}" type="text" value="${a==="@call"?esc(me.name)+" ":""}">`;
+ return `<label>${lb}</label>${h}`}
+function markForm(kind,geom){const s=$("sheet");s.style.display="block";
+ s.innerHTML=`<div class="panel"><b>Report: ${MKL[kind]}</b>${FORMS[kind].map(r=>fld(r,kind)).join("")}<p style="color:var(--mut)">Location ${geom.m} and time are added automatically.</p><p><button class="pri" id="mS">Send report</button> <button id="mC">Cancel</button></p></div>`;
+ FORMS[kind].forEach(r=>r[2]==="role"&&wireRole("f_"+r[0]));
+ $("mC").onclick=()=>s.style.display="none";
+ $("mS").onclick=()=>{const f={};FORMS[kind].forEach(r=>{const e=$("f_"+r[0]),v=r[2]==="role"?e.dataset.v:e.value;if(v!==""&&!(r[2]==="number"&&v==="0"))f[r[0]]=v});
+  const o={t:"mark",id:me.name+"-"+Date.now(),by:me.name,kind,f,...geom};o.text=mkText(o);send(o);s.style.display="none"}}
+function startMark(kind){$("mkmenu").style.display="none";show("map");mode=null;tmp=[];document.querySelectorAll("#mapbar [data-m]").forEach(b=>b.classList.remove("on"));pm={kind,pts:[]};placebar()}
+function placebar(){const b=$("placebar");if(!pm){b.style.display="none";layers.x&&layers.x.clearLayers();return}
+ b.style.display="flex";
+ b.innerHTML=pm.kind==="minefield"?`<span>Tap each corner (${pm.pts.length})</span><button id="pu">Undo</button><button class="pri" id="pf">Finish</button><button id="pc">Cancel</button>`
+  :`<span>Tap the map to place ${MKL[pm.kind]}</span><button id="pcr">Crosshair</button>${me.role==="user"?'<button id="pme">My position</button>':""}<button id="pc">Cancel</button>`;
+ $("pc").onclick=()=>{pm=null;placebar()};
+ if($("pu"))$("pu").onclick=()=>{pm.pts.pop();pmDraw();placebar()};
+ if($("pf"))$("pf").onclick=()=>{if(pm.pts.length<3)return toast("Tap at least 3 corners");const poly=pm.pts,k=pm.kind;pm=null;placebar();markForm(k,{poly,m:toMGRS(...poly[0])})};
+ if($("pcr"))$("pcr").onclick=()=>{const c=map.getCenter();pmPoint([c.lat,c.lng])};
+ if($("pme"))$("pme").onclick=()=>pmPoint(patrols[me.name].pos)}
+function pmPoint(pos){const k=pm.kind;pm=null;placebar();markForm(k,{pos,m:toMGRS(...pos)})}
+function pmDraw(){layers.x.clearLayers();if(pm.pts.length>1)L.polyline(pm.pts.length>2?pm.pts.concat([pm.pts[0]]):pm.pts,{color:"#f0a030",dashArray:"6 6"}).addTo(layers.x);pm.pts.forEach(q=>L.circleMarker(q,{radius:5,color:"#f0a030"}).addTo(layers.x))}
+function pmTap(ll){if(pm.kind==="minefield"){pm.pts.push([ll.lat,ll.lng]);pmDraw();placebar()}else pmPoint([ll.lat,ll.lng])}
+function buildMk(){const ks=[["medevac","MEDEVAC 9-line",mkSym({kind:"medevac"})],["enemy","Enemy unit",hsym({role:"Infantry"},1)],["drone","Drone sighting",mkSym({kind:"drone"})],["ied","IED",mkSym({kind:"ied"})],["minefield","Minefield",SVGX('<polygon points="8,40 20,10 48,16 52,42" fill="none" stroke-dasharray="6 4"/><text x="30" y="34" text-anchor="middle" font-size="16" font-weight="800" fill="#e5483a" stroke="none">M</text>',"#e5483a")],["aed","AED",mkSym({kind:"aed"})]];
+ $("mkmenu").innerHTML=ks.map(k=>`<div class="mki" data-k="${k[0]}"><span class="s">${k[2]}</span>${k[1]}</div>`).join("");
+ $("mkmenu").querySelectorAll(".mki").forEach(d=>d.onclick=()=>startMark(d.dataset.k));
+ $("mk").onclick=()=>{const m=$("mkmenu");m.style.display=m.style.display==="block"?"none":"block"}}
+// ---------- Map ----------
+function initMap(){map=L.map("map",{zoomControl:false}).setView(base,14);
+ const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OSM"}),
+ sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Esri"}),
+ topo=L.tileLayer("https://tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"OpenTopoMap"});
+ osm.addTo(map);L.control.layers({Street:osm,Satellite:sat,Terrain:topo}).addTo(map);
+ layers.p=L.layerGroup().addTo(map);layers.r=L.layerGroup().addTo(map);layers.d=L.layerGroup().addTo(map);layers.t=L.layerGroup().addTo(map);layers.s=L.layerGroup().addTo(map);layers.k=L.layerGroup().addTo(map);layers.x=L.layerGroup().addTo(map);
+ const upd=()=>{const c=map.getCenter();$("mgrs").textContent=toMGRS(c.lat,c.lng)};map.on("move",upd);upd();
+ map.on("click",e=>mapTap(e.latlng));[0,100,400,1000].forEach(t=>setTimeout(()=>map.invalidateSize(),t));window.addEventListener("resize",()=>map.invalidateSize())}
+function patrolPopup(n){const p=patrols[n];return `<b>${esc(n)}</b><br>Men: ${p.men}<br>Role: ${esc(p.role)}<br>Status: ${p.status||"—"}<br>Last seen: ${ago(p.seen)}<br>${p.names.map(esc).join(", ")}<br><code>${toMGRS(...p.pos)}</code>`+(me.role==="admin"?`<br><button onclick="selPatrol('${n}')">Send order</button>`:"")}
+function drawPatrols(){if(!layers.p)return;renderTeams();layers.p.clearLayers();layers.t.clearLayers();
+ for(const n in patrols){const p=patrols[n],s=sos[n],col=s?"#e5483a":(STAT[p.status]||"#8fbf7a");
+  if(p.trail&&p.trail.length>1)L.polyline(p.trail,{color:col,weight:3,opacity:.7}).addTo(layers.t);
+  L.marker(p.pos,{icon:L.divIcon({className:"",html:`<div class="nato" style="filter:drop-shadow(0 0 5px ${col}) drop-shadow(0 0 2px ${col})">${nato(p)}</div><div class="lbl ${s?"sos":""}">${esc(n)}${s?" ⚠ "+s.kind:""}</div>`,iconSize:[0,0]})}).bindPopup(patrolPopup(n)).addTo(layers.p)}}
+function drawRoute(o){layers.r.clearLayers();
+ L.polyline([o.A,o.B],{color:"#5aa9d6",weight:5,dashArray:"10 8"}).addTo(layers.r);
+ L.marker(o.A).bindTooltip("A",{permanent:true}).addTo(layers.r);L.marker(o.B).bindTooltip("B",{permanent:true}).addTo(layers.r)}
+function drawDanger(o){L.circle(o.c,{radius:o.r,color:"#e5483a",fillOpacity:.25}).bindTooltip("DANGER "+o.r+"m").addTo(layers.d)}
+// ---------- Reports, timers, export, PIN ----------
+function sitrep(){const s=$("sheet"),p=patrols[me.name];s.style.display="block";
+ s.innerHTML=`<div class="panel"><b>Contact report</b><label>Number observed</label><input id="sN" type="number" value="1"><label>Activity</label><select id="sA"><option>On foot</option><option>Vehicle</option><option>Armed</option><option>Unknown</option></select><label>Heading</label><select id="sD">${["N","NE","E","SE","S","SW","W","NW"].map(x=>`<option>${x}</option>`).join("")}</select><label>Notes</label><textarea id="sT" rows="3"></textarea><p style="color:var(--mut)">Your MGRS position (${toMGRS(...p.pos)}) and the time are added automatically.</p><p><button class="pri" id="sS">Send report</button> <button id="sC">Cancel</button></p></div>`;
+ $("sC").onclick=()=>s.style.display="none";
+ $("sS").onclick=()=>{send({t:"sitrep",to:"COMMAND",pos:p.pos,m:toMGRS(...p.pos),size:$("sN").value,act:$("sA").value,dir:$("sD").value,notes:$("sT").value});s.style.display="none";toast("Report sent")}}
+function L_sit(o){if(!layers.s)return;L.marker(o.pos,{icon:L.divIcon({className:"",html:'<div style="margin:-19px 0 0 -20px;line-height:0">'+contactSym(o.act==="Armed")+'</div>',iconSize:[0,0]})}).bindPopup(`<b>Contact report</b> from ${esc(o.from)}<br>${esc(o.size)} · ${esc(o.act)} · heading ${o.dir}<br>${esc(o.notes||"")}<br><code>${o.m}</code>`).addTo(layers.s)}
+function overdue(){const now=Date.now();for(const n in patrols){const p=patrols[n];if(p.due&&now>p.due+12e4&&!p.alerted){p.alerted=true;sos[n]={from:n,kind:"OVERDUE CHECK-IN",pos:p.pos,m:toMGRS(...p.pos)};toast(n+" missed its check-in","sos");drawPatrols()}}}
+function dl(name,url){if(window.AndroidBridge)AndroidBridge.saveFile(name,url);else{const a=document.createElement("a");a.href=url;a.download=name;a.click()}}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[download]");if(a&&window.AndroidBridge){e.preventDefault();AndroidBridge.saveFile(a.getAttribute("download"),a.href)}});
+function exportLog(){const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
+ const csv="time,from,type,to,detail\n"+logAll.map(r=>r.map(q).join(",")).join("\n");
+ dl("c3-mission-log-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".csv","data:text/csv;base64,"+btoa(unescape(encodeURIComponent(csv))))}
+const sha=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+let fails=0,lock=0;
+async function pinCheck(){const pin=$("pin").value;
+ if(Date.now()<lock){toast("Too many attempts. Wait 30 seconds.");return false}
+ if(!/^\d{4,}$/.test(pin)){toast("Enter a PIN of 4 or more digits");return false}
+ const k="c3pin:"+me.name,h=await sha(pin);let st=null;try{st=localStorage.getItem(k)}catch(e){}
+ if(!st){try{localStorage.setItem(k,h)}catch(e){}toast("PIN created for "+me.name);return true}
+ if(st!==h){if(++fails>=5){lock=Date.now()+3e4;fails=0}toast("Wrong PIN");return false}return true}
+$("night").onclick=()=>document.body.classList.toggle("night");
+// ---------- Teams panel ----------
+function refreshTo(){if(me.role!=="admin")return;const v=$("to").value;$("to").innerHTML=`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join("");$("to").value=v in patrols||v==="ALL"?v:"ALL"}
+function renderTeams(){const el=$("teams");if(!el)return;const ad=me.role==="admin";
+ el.innerHTML=Object.keys(patrols).map(n=>{const p=patrols[n],s=sos[n];return `<div class="tm ${s?"sos":""}" data-n="${esc(n)}"><div style="width:40px;height:31px;line-height:0">${nato(p)}</div><b>${esc(n)}</b><small>${p.men} men · ${esc(p.role)}</small><small style="color:${STAT[p.status]||"var(--mut)"}">${p.status||"—"} · ${ago(p.seen)}</small>${s?`<small>⚠ ${s.kind}</small>`:""}${ad?`<button data-e="${esc(n)}">Edit</button>`:""}</div>`}).join("")+(ad?`<button class="pri" id="newT">+ New team</button>`:"");
+ el.querySelectorAll(".tm").forEach(d=>d.onclick=e=>{if(e.target.dataset.e)return;const n=d.dataset.n;map.flyTo(patrols[n].pos,16);setTimeout(()=>layers.p.eachLayer(l=>{const c=l.getPopup&&l.getPopup();if(c&&String(c.getContent()).startsWith("<b>"+n+"<"))l.openPopup()}),900)});
+ el.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>editTeam(b.dataset.e));
+ if($("newT"))$("newT").onclick=()=>editTeam(null)}
+function editTeam(key){const c=map.getCenter(),p=key?patrols[key]:{men:4,role:"Infantry",names:[],pos:[c.lat,c.lng]},s=$("sheet");
+ s.style.display="block";
+ s.innerHTML=`<div class="panel"><b>${key?"Edit team":"New team"}</b><label>Callsign</label><input id="eN" value="${esc(key||"")}"><label>Role</label>${rolePick("eR",p.role,false)}<label>Number of men</label><input id="eM" type="number" value="${p.men}"><label>Names (comma separated)</label><textarea id="eL" rows="4">${esc(p.names.join(", "))}</textarea><p><button class="pri" id="eS">Save</button> <button id="eC">Cancel</button> ${key?`<button class="bad" id="eD">Delete</button>`:""}</p></div>`;
+ wireRole("eR");$("eC").onclick=()=>s.style.display="none";
+ $("eS").onclick=()=>{const n=$("eN").value.trim().toUpperCase();if(!n)return toast("Enter a callsign");
+  if(n!==key&&patrols[n])return toast("That callsign already exists");
+  const names=$("eL").value.split(",").map(x=>x.trim()).filter(Boolean);
+  send({t:"team",old:key,key:n,data:{men:+$("eM").value||names.length,role:$("eR").dataset.v||"Patrol",names,pos:p.pos}});s.style.display="none"};
+ if(key)$("eD").onclick=()=>{if(confirm("Delete "+key+"?")){send({t:"delteam",key});s.style.display="none"}}}
+$("tgl").onclick=()=>$("teams").classList.toggle("hide");
+// ---------- Admin tools ----------
+function mapTap(ll){if(pm){pmTap(ll);return}
+ if(mode==="route"){tmp.push([ll.lat,ll.lng]);toast(tmp.length===1?"Point A set. Tap point B.":"Point B set.");
+  if(tmp.length===2){const to=$("to").value,o={t:"route",to,A:tmp[0],B:tmp[1],a:toMGRS(...tmp[0]),b:toMGRS(...tmp[1])};send(o);setMode(null)}}
+ else if(mode==="danger"){const r=+$("rad").value||300,o={t:"danger",c:[ll.lat,ll.lng],r,m:toMGRS(ll.lat,ll.lng)};send(o);setMode(null)}}
+function setMode(m){mode=mode===m?null:m;tmp=[];document.querySelectorAll("#mapbar [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));if(mode)toast(mode==="route"?"Tap point A on the map":"Tap the center of the danger area")}
+function selPatrol(n){$("to").value=n;show("chat")}
+// ---------- Chat ----------
+function addMsg(o){const d=document.createElement("div"),mine=o.from===me.name;
+ d.className="m "+(mine?"me ":"")+(o.t==="order"?"ord ":"")+(o.t==="sos"||o.t==="sitrep"?"sos":"");
+ let b=o.t==="sos"?`<b>${o.kind}</b> at ${o.m}`:o.t==="sitrep"?`<b>Contact report</b>: ${esc(o.size)} · ${esc(o.act)} · heading ${o.dir} at ${o.m}<br>${esc(o.notes||"")}`:o.t==="route"?`<b>Route</b> A ${o.a} → B ${o.b}`:esc(o.text||"");
+ if(o.data){if(o.mime.startsWith("audio"))b+=`<audio controls src="${o.data}"></audio>`;else if(o.mime.startsWith("image"))b+=`<br><img src="${o.data}" style="max-width:100%;border-radius:6px">`;else b+=`<br><a download="${esc(o.fname)}" href="${o.data}">📄 ${esc(o.fname)}</a>`}
+ d.innerHTML=`<small>${o.from}${o.to&&o.to!=="ALL"?" → "+o.to:""} · ${new Date(o.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small>${b}`;
+ $("log").appendChild(d);$("log").scrollTop=1e9}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dest=()=>me.role==="admin"?$("to").value:"COMMAND";
+function sendText(){const v=$("txt").value.trim();if(!v)return;send({t:me.role==="admin"?"order":"msg",to:dest(),text:v});$("txt").value=""}
+function sendBlob(blob,fname){const r=new FileReader();r.onload=()=>send({t:"msg",to:dest(),text:"",data:r.result,mime:blob.type||"application/octet-stream",fname});r.readAsDataURL(blob)}
+let rec,chunks=[];
+async function toggleMic(){
+ if(rec&&rec.state==="recording"){rec.stop();return}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(s);chunks=[];
+  rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());$("mic").classList.remove("bad");sendBlob(new Blob(chunks,{type:rec.mimeType}),"voice")};
+  rec.start();$("mic").classList.add("bad")}catch(e){toast("Microphone blocked. Allow microphone access.")}}
+// ---------- Views ----------
+function show(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("act",e.id==="v-"+v));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act",b.dataset.v===v));if(v==="map")setTimeout(()=>map.invalidateSize(),50)}
+function requestUI(){const v=$("v-req");
+ if(me.role==="user"){$("navreq").textContent="Requests";
+  v.innerHTML=`<div id="sos"><button class="bad" data-k="EVAC">🚁 REQUEST EVAC</button><button style="background:var(--warn);color:#1a1100;font-weight:700" data-k="REINFORCEMENTS">➕ REQUEST REINFORCEMENTS</button><button id="nl" style="background:#fff;color:#c00;font-weight:700">🚑 MEDEVAC 9-LINE</button></div>
+  <div class="panel"><b>My status</b><div class="g2" style="margin-top:8px">${Object.keys(STAT).map(k=>`<button data-s="${k}" style="border-color:${STAT[k]}">${k}</button>`).join("")}</div>
+  <label>Check-in timer</label><select id="ci"><option value="0">Off</option><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option></select>
+  <p><button class="pri" id="okb" style="width:100%">✔ I'm OK, check in</button></p>
+  <button id="sit" style="width:100%">Report sighting / hazard</button><p><button data-k="CANCEL" style="width:100%">Cancel my request</button></p></div>`;
+  v.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+   if(k==="CANCEL"){send({t:"clear",who:me.name});return toast("Request cancelled")}
+   const p=patrols[me.name].pos;send({t:"sos",to:"COMMAND",kind:k,pos:p,m:toMGRS(...p)});toast(k+" sent to command")});
+  v.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{send({t:"status",status:b.dataset.s});toast("Status: "+b.dataset.s)});
+  $("ci").onchange=()=>{ci.min=+$("ci").value;ci.last=Date.now();ci.warned=false;send({t:"timer",min:ci.min})};
+  $("okb").onclick=()=>{ci.last=Date.now();ci.warned=false;send({t:"checkin"});toast("Checked in")};
+  $("nl").onclick=()=>startMark("medevac");
+  $("sit").onclick=()=>{show("map");$("mkmenu").style.display="block"};
+  setInterval(()=>{if(ci.min&&Date.now()-ci.last>ci.min*6e4&&!ci.warned){ci.warned=true;toast("CHECK IN NOW","sos")}},5000)}
+ else{$("navreq").textContent="Alerts";
+  v.innerHTML=`<div class="panel"><b>Active requests</b><div id="alerts"></div><label>Danger zone radius (m)</label><input id="rad" type="number" value="300"><p style="color:var(--mut)">Use Route and Danger buttons on the Map tab.</p><button id="exp" style="width:100%">Export mission log (CSV)</button></div>`;
+  $("exp").onclick=exportLog;
+  setInterval(()=>{$("alerts").innerHTML=Object.values(sos).map(s=>`<p>⚠ <b>${esc(s.from)}</b>: ${s.kind} at ${s.m} <button data-w="${esc(s.from)}">Resolve</button></p>`).join("")||"<p style='color:var(--mut)'>None.</p>";
+   $("alerts").querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>send({t:"clear",who:b.dataset.w}))},1000)}}
+// ---------- Start ----------
+$("pick").innerHTML=Object.keys(patrols).map(n=>`<option>${n}</option>`).join("");
+$("role").onchange=()=>$("pickWrap").style.display=$("role").value==="user"?"block":"none";
+$("go").onclick=async()=>{
+ me.role=$("role").value;me.name=me.role==="admin"?"COMMAND":$("pick").value;if(!await pinCheck())return;
+ $("login").style.display="none";$("app").style.display="flex";$("who").textContent=(me.role==="admin"?"Command · ":"Patrol · ")+me.name;
+ initMap();buildMk();drawPatrols();requestUI();if(me.role==="admin")setInterval(overdue,5000);
+ $("to").innerHTML=me.role==="admin"?`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${n}</option>`).join(""):`<option>COMMAND</option>`;
+ if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">Route A→B</button><button data-m="danger">Danger zone</button><button id="locate">Center on patrols</button>`;
+ else $("mapbar").innerHTML=`<button id="locate">My position</button>`;
+ $("mapbar").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+ $("locate").onclick=()=>me.role==="admin"?map.fitBounds(Object.values(patrols).map(p=>p.pos),{padding:[40,40]}):map.flyTo(patrols[me.name].pos,16);
+ if(me.role==="user"){const rep=pos=>{patrols[me.name].pos=pos;send({t:"pos",pos});drawPatrols()};window.nativePos=(la,lo)=>{if($("gpsMode").value==="gps")rep([la,lo])};
+  if($("gpsMode").value==="gps"&&navigator.geolocation){navigator.geolocation.watchPosition(g=>rep([g.coords.latitude,g.coords.longitude]),()=>toast("GPS unavailable, check location permission"),{enableHighAccuracy:true});map.setView(patrols[me.name].pos,15)}
+  else setInterval(()=>{const p=patrols[me.name].pos;rep([p[0]+(Math.random()-.5)*.0006,p[1]+(Math.random()-.5)*.0006])},3000)}
+ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+ $("send").onclick=sendText;$("txt").onkeydown=e=>e.key==="Enter"&&sendText();$("mic").onclick=toggleMic;
+ $("fileB").onclick=()=>$("file").click();$("file").onchange=e=>{const f=e.target.files[0];if(f)sendBlob(f,f.name);e.target.value=""}};
+</script></body></html>

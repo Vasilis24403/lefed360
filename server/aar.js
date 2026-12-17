@@ -37,8 +37,10 @@ function describe(e, marks) {
     case 'status': return `STATUS: ${e.status}`;
     case 'timer': return e.min ? `CHECK-IN TIMER: every ${e.min} min` : 'CHECK-IN TIMER: off';
     case 'checkin': return 'CHECK-IN: OK';
-    case 'msg': return `MESSAGE${to}: ${one(e.text)}${e.fname ? ` [attachment: ${one(e.fname)}]` : ''}`;
-    case 'order': return `ORDER${to}: ${one(e.text)}${e.fname ? ` [attachment: ${one(e.fname)}]` : ''}`;
+    case 'msg': case 'order': {
+      const mt = String(e.mime || ''), att = !e.data ? '' : mt.startsWith('image') ? `PHOTO (${one(e.fname)})` : mt.startsWith('audio') ? `VOICE MESSAGE (${one(e.fname)})` : `FILE ${one(e.fname)}`;
+      return `${e.t === 'order' ? 'ORDER' : 'MESSAGE'}${to}: ${[one(e.text), att].filter(Boolean).join(' + ')}`;
+    }
     case 'sitrep': return `CONTACT REPORT${to}: ${e.size} observed, ${e.act}, heading ${e.dir}${e.notes ? ' — ' + one(e.notes) : ''}`;
     case 'sos': return `REQUEST${to}: ${e.kind}`;
     case 'clear': return e.who === e.from ? `REQUEST CANCELLED by ${e.who}` : `REQUEST RESOLVED for ${e.who}`;

@@ -1,60 +1,104 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d2a2e"><title>C3 Patrol Control</title>
+<meta name="theme-color" content="#111a22"><title>C3 Patrol Control</title>
 <link rel="stylesheet" href="leaflet/leaflet.css">
 <script src="leaflet/leaflet.js"></script>
 <style>
-:root{--bg:#1d2a2e;--panel:#26373c;--line:#3a5058;--txt:#e8e2d0;--mut:#9fb0a8;--ok:#8fbf7a;--warn:#f0a030;--bad:#e5483a;--blue:#5aa9d6}
-*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 "Trebuchet MS",system-ui,sans-serif;overscroll-behavior:none}
+:root{color-scheme:dark;--bg:#0a0f14;--panel:#111a22;--panel2:#16212b;--line:#243441;--txt:#e6edf3;--mut:#8b9cab;--acc:#2f9bff;--acc2:#0f2a44;--ok:#22c55e;--warn:#f5a524;--bad:#ef4444;--blue:#2f9bff;--r:6px;--field:#0d151c;--mono:ui-monospace,"Cascadia Mono",Consolas,"Roboto Mono",monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 button,input,select,textarea{font:inherit;color:inherit}
-button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:52px}
-button.pri{background:var(--ok);color:#10200c;border:0;font-weight:700}
-button.bad{background:var(--bad);color:#fff;border:0;font-weight:700}
-button.on{outline:2px solid var(--warn)}
-input,select,textarea{background:#16222500;background:#162225;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
-#login{padding:calc(24px + env(safe-area-inset-top)) 20px;max-width:460px;margin:auto}
-#login h1{font-size:28px;margin:0 0 4px}#login p{color:var(--mut)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;min-height:48px;font-weight:600;letter-spacing:.2px;cursor:pointer;transition:background .15s,border-color .15s,transform .05s}
+button:active{transform:scale(.98)}button:disabled{opacity:.5}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+button.on{background:var(--acc2);border-color:var(--acc);color:#cfe6ff;box-shadow:inset 0 0 0 1px var(--acc)}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px #2f9bff26}
+::placeholder{color:#5f707e}
+.mono,code{font-family:var(--mono);font-size:.92em}
+/* ---- Login ---- */
+#login{padding:calc(28px + env(safe-area-inset-top)) 20px 28px;max-width:440px;margin:auto}
+#login h1{font-size:22px;margin:0;letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+#login h1:before{content:"";width:34px;height:34px;flex:none;border:2px solid var(--acc);border-radius:50%;background:radial-gradient(circle,var(--acc) 0 3px,transparent 4px),linear-gradient(90deg,transparent 47%,var(--acc) 47% 53%,transparent 53%),linear-gradient(0deg,transparent 47%,var(--acc) 47% 53%,transparent 53%)}
+#login>p:first-of-type{color:var(--mut);margin:6px 0 22px;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+#login label,.panel label{display:block;margin:14px 0 6px;color:var(--mut);font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase}
+#login #go{min-height:52px;font-size:16px;letter-spacing:1px;text-transform:uppercase}
+#loginHelp{color:var(--mut)}
+/* ---- App shell ---- */
 #app{display:none;height:100%;flex-direction:column;padding-top:env(safe-area-inset-top)}
-header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
-header b{flex:1}#mgrs{font-family:Consolas,monospace;font-size:13px;color:var(--warn)}
-header{flex-wrap:wrap}#net{width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}#net.on{background:var(--ok)}#net.off{background:var(--bad)}
-#v-req{overflow:auto}.nt{border-left:4px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px;margin-top:6px}.nt.sos{border-left-color:var(--bad)}.nt small{display:block;color:var(--mut)}
-.badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;margin-left:4px;font-size:12px}
+header{display:flex;gap:8px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);min-height:52px}
+header b{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15;font-size:15px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header b small{font-weight:600;font-size:10px;letter-spacing:1.5px;color:var(--acc);text-transform:uppercase}
+header button{min-height:40px;min-width:40px;padding:6px 10px;background:transparent;border-color:transparent;font-size:18px;line-height:1}
+header button:hover{background:var(--panel2)}
+#hstat{display:flex;flex-direction:column;align-items:flex-end;font-family:var(--mono);font-size:11px;line-height:1.3;color:var(--mut)}
+#mgrs{color:var(--warn);font-size:12px}#clock{color:var(--txt)}
+#net{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none;box-shadow:0 0 0 3px #ffffff10}#net.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}#net.off{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.badge{background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;line-height:17px;min-width:18px;text-align:center;position:absolute;top:6px;left:calc(50% + 6px)}
 main{flex:1;position:relative;min-height:0}
-.view{position:absolute;inset:0;display:none}.view.act{display:flex;flex-direction:column}
-#map{flex:1;min-width:0;min-height:0;background:#2b3d42}
+.view{position:absolute;inset:0;display:none;overflow:auto}.view.act{display:flex;flex-direction:column}
+#v-map,#v-chat{overflow:hidden}
+#map{flex:1;min-width:0;min-height:0;background:#0f171d}
 nav{display:flex;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;border-radius:0;background:none}nav button.act{color:var(--warn);font-weight:700}
-.bar{display:flex;gap:6px;padding:6px;overflow-x:auto;background:var(--panel)}.bar>*{flex:none;width:auto}
-#log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-.m{white-space:pre-wrap;max-width:85%;padding:8px 10px;border-radius:10px;background:var(--panel)}.m.me{align-self:flex-end;background:#35523f}
-.m.ord{border-left:4px solid var(--warn)}.m.sos{border-left:4px solid var(--bad);background:#4a2420}
-.m small{display:block;color:var(--mut);font-size:11px}
-.compose{display:flex;gap:6px;padding:6px;background:var(--panel)}.compose input[type=text]{flex:1}.compose button{width:46px;padding:0}
-.lbl{background:var(--bg);color:var(--txt);border:1px solid var(--ok);border-radius:6px;padding:1px 6px;font-weight:700;font-size:12px;white-space:nowrap;transform:translate(-50%,-56px);position:absolute}
-.lbl.sos{border-color:var(--bad);color:#fff;background:var(--bad)}
-.ico{width:32px;height:32px;border-radius:50%;background:var(--panel);border:3px solid var(--ok);display:flex;align-items:center;justify-content:center;margin:-16px 0 0 -16px;font-size:16px}.ico.sos{background:var(--bad)}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nato{margin:-19px 0 0 -24px;width:48px;height:37px;line-height:0}.nato svg{display:block}#v-req{overflow:auto}nav button{min-height:58px;font-size:16px}
-.panel{padding:14px;overflow:auto}.panel label{display:block;margin:10px 0 4px;color:var(--mut)}
-#sos{display:grid;gap:14px;padding:16px;grid-template-columns:1fr}#sos button{min-height:110px;font-size:22px}
-#toast{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:9999;display:none;padding:12px;border-radius:10px;background:var(--warn);color:#1a1100;font-weight:700}
-#toast.sos{background:var(--bad);color:#fff}
-.crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;z-index:500;pointer-events:none;border:2px solid var(--warn);border-radius:50%;opacity:.8}
-#teams{position:absolute;left:0;top:0;bottom:0;width:136px;z-index:800;overflow:auto;background:#1d2a2e;border-right:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:6px}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:60px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);position:relative}
+nav button svg{width:22px;height:22px}
+nav button.act{color:var(--acc)}nav button.act:after{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;background:var(--acc);border-radius:0 0 3px 3px}
+.bar{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;scrollbar-width:none}.bar>*{flex:none;width:auto}
+.bar button,.bar select{min-height:40px;padding:6px 12px;font-size:13px}
+.bar .lab{color:var(--mut);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding-left:4px}
+/* ---- Chat ---- */
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{white-space:pre-wrap;word-break:break-word;max-width:84%;padding:8px 11px;border-radius:12px 12px 12px 3px;background:var(--panel2);border:1px solid var(--line)}
+.m.me{align-self:flex-end;background:#123250;border-color:#1d4a74;border-radius:12px 12px 3px 12px}
+.m.ord{border-left:3px solid var(--warn)}.m.sos{border-left:3px solid var(--bad);background:#2a1214;border-color:#5a2226}
+.m small{display:flex;gap:6px;color:var(--mut);font-size:11px;margin-bottom:2px}.m small .st{margin-left:auto}
+.m img{display:block;max-width:100%;max-height:340px;border-radius:8px;margin-top:6px}.m audio{display:block;width:240px;max-width:100%;margin-top:6px;height:40px}
+.m a{color:#8cc8ff}
+.compose{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line);align-items:center}.compose input[type=text]{flex:1;min-width:0;border-radius:22px;padding:11px 16px}
+.compose button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:19px}
+#recbar{display:none;align-items:center;gap:10px;padding:8px 12px;background:#2a1214;border-top:1px solid var(--bad)}
+#recbar.on{display:flex}#recbar b{flex:1;font-family:var(--mono);color:#ffb4b4}#recbar b:before{content:"●";color:var(--bad);margin-right:8px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+/* ---- Panels, cards, alerts ---- */
+.panel{padding:14px 14px 4px}.panel>b:first-child,.h{display:block;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.nt{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--panel);border-radius:var(--r);padding:8px 12px;margin-top:6px}
+.nt.sos{border-left-color:var(--bad);background:#1d1013}.nt.act{border-color:var(--bad);background:#2a1214}.nt.act button{min-height:34px;padding:4px 12px;margin-top:6px;font-size:13px}
+.nt small{display:flex;gap:8px;color:var(--mut);font-size:11px;font-family:var(--mono)}.nt small b{color:var(--txt);font-family:inherit}
+.empty{color:var(--mut);padding:18px 4px;text-align:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sos{display:grid;gap:10px;padding:14px 14px 4px;grid-template-columns:1fr 1fr}#sos button{min-height:88px;font-size:16px;letter-spacing:.5px;text-transform:uppercase}#sos button:first-child{grid-column:1/-1;min-height:96px;font-size:20px}
+#aarOut{white-space:pre;overflow:auto;font-family:var(--mono);font-size:11px;line-height:1.45;background:#070b0f;border:1px solid var(--line);border-radius:var(--r);padding:10px;max-height:52vh;margin:10px 0 0}
+#toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:9999;display:none;padding:12px 14px;border-radius:var(--r);background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--warn);color:var(--txt);font-weight:600;box-shadow:0 8px 24px #000a}
+#toast.sos{background:#3a1216;border-color:#6b2329;border-left-color:var(--bad);color:#fff}
+/* ---- Map overlays ---- */
+.crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;z-index:500;pointer-events:none;opacity:.85;background:linear-gradient(var(--warn),var(--warn)) center/2px 100% no-repeat,linear-gradient(var(--warn),var(--warn)) center/100% 2px no-repeat;-webkit-mask:radial-gradient(circle,transparent 4px,#000 5px);mask:radial-gradient(circle,transparent 4px,#000 5px)}
+#teams{position:absolute;left:0;top:0;bottom:0;width:150px;z-index:800;overflow:auto;background:#0a0f14ee;backdrop-filter:blur(6px);border-right:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px}
 #teams.hide{display:none}
-.tm{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}.tm.sos{border-color:var(--bad);background:#4a2420}.tm small{display:block;color:var(--mut)}.tm button{min-height:32px;padding:4px 8px;margin-top:4px;width:100%}
+.tm{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r);padding:8px;cursor:pointer}.tm.sos{border-color:#6b2329;border-left-color:var(--bad);background:#2a1214}
+.tm{display:grid;grid-template-columns:36px 1fr;gap:0 8px;align-items:center}.tm>div:first-child{grid-row:span 3;transform:scale(.8);transform-origin:left center}.tm b,.tm small{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm b{display:block;letter-spacing:.5px;font-size:14px}.tm small{display:block;color:var(--mut);font-size:11px}.tm button{grid-column:1/-1;min-height:30px;padding:3px 8px;margin-top:6px;width:100%;font-size:12px}
 #sheet{display:none;position:absolute;inset:0;z-index:1000;background:var(--bg);overflow:auto}
-header button{min-height:36px;padding:4px 10px}
-body.night{--bg:#140505;--panel:#220a0a;--line:#4a1818;--txt:#ff9b8f;--mut:#a8574d;--ok:#d9534a;--warn:#ff7a3d}
-body.night .leaflet-tile-pane{filter:brightness(.45) sepia(1) hue-rotate(-35deg) saturate(3)}
-body.night .leaflet-control-layers,body.night .leaflet-popup-content-wrapper,body.night .leaflet-popup-tip{background:#220a0a;color:#ff9b8f}
+.lbl{background:#0a0f14e6;color:var(--txt);border:1px solid var(--acc);border-radius:3px;padding:1px 6px;font:700 11px/1.4 var(--mono);letter-spacing:.5px;white-space:nowrap;transform:translate(-50%,-56px);position:absolute}
+.lbl.sos{border-color:var(--bad);color:#fff;background:var(--bad)}
+.ico{width:32px;height:32px;border-radius:50%;background:var(--panel);border:3px solid var(--ok);display:flex;align-items:center;justify-content:center;margin:-16px 0 0 -16px;font-size:16px}.ico.sos{background:var(--bad)}
+.nato{margin:-19px 0 0 -24px;width:48px;height:37px;line-height:0}.nato svg{display:block}
 .mk{width:46px;height:46px;margin:-23px 0 0 -23px;line-height:0}[hidden]{display:none!important}
-#mk{position:absolute;right:10px;bottom:22px;z-index:900;box-shadow:0 2px 8px #0008}
-#mkmenu{display:none;position:absolute;right:10px;bottom:84px;z-index:900;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:220px;overflow:hidden}
-.mki{display:flex;gap:10px;align-items:center;padding:6px 12px;min-height:54px;border-bottom:1px solid var(--line)}.mki .s,.rpsy{width:44px;height:34px;line-height:0;flex:none}
-#placebar{display:none;flex-wrap:wrap;position:absolute;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:2px solid var(--warn);padding:8px;gap:8px;align-items:center}#placebar span{flex:1 1 100%}#placebar button{flex:1 1 auto}
+#mk{position:absolute;right:12px;bottom:24px;z-index:900;box-shadow:0 6px 18px #000a;border-radius:24px;padding:10px 18px;min-height:48px}
+#mkmenu{display:none;position:absolute;right:12px;bottom:84px;z-index:900;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:230px;overflow:hidden;box-shadow:0 10px 30px #000b}
+.mki{display:flex;gap:10px;align-items:center;padding:6px 12px;min-height:52px;border-bottom:1px solid var(--line);cursor:pointer}.mki:hover{background:var(--panel2)}.mki .s,.rpsy{width:44px;height:34px;line-height:0;flex:none}
+#placebar{display:none;flex-wrap:wrap;position:absolute;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:2px solid var(--warn);padding:10px;gap:8px;align-items:center}#placebar span{flex:1 1 100%}#placebar button{flex:1 1 auto}
 .cs{display:flex;gap:6px;align-items:stretch}.cs input{flex:1;min-width:0}.cs button{flex:0 0 auto;min-width:52px}
-.rpl{max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:4px}.rpi{display:flex;gap:10px;align-items:center;padding:6px 10px;min-height:48px;border-bottom:1px solid var(--line)}.rpb{width:100%;text-align:left}
+.rpl{max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-top:6px}.rpi{display:flex;gap:10px;align-items:center;padding:6px 12px;min-height:46px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-weight:500}.rpb{width:100%;text-align:left}
+.leaflet-container{font:inherit;background:#0f171d}
+.leaflet-control-layers,.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-bar a{background:var(--panel)!important;color:var(--txt)!important;border-color:var(--line)!important}
+.leaflet-popup-content-wrapper{border:1px solid var(--line);border-radius:var(--r)}.leaflet-popup-content button{min-height:34px;padding:4px 10px;margin-top:6px}
+.leaflet-control-attribution{background:#0a0f14aa!important;color:var(--mut)!important}.leaflet-control-attribution a{color:var(--mut)!important}
+/* ---- Night (red, light discipline) ---- */
+body.night{--bg:#0d0303;--panel:#170606;--panel2:#1f0909;--line:#3d1212;--txt:#ff8f80;--mut:#a14f45;--acc:#e0483c;--acc2:#3a0d0d;--field:#120404;--ok:#c0392b;--warn:#ff6a3d}
+body.night .leaflet-tile-pane{filter:brightness(.45) sepia(1) hue-rotate(-35deg) saturate(3)}
+body.night .m.me{background:#2a0b0b;border-color:#4a1414}body.night button.pri{color:#170606}
 </style></head><body>
 <div id="toast"></div>
 <section id="login">
@@ -68,14 +112,16 @@ body.night .leaflet-control-layers,body.night .leaflet-popup-content-wrapper,bod
  <p style="font-size:12px" id="loginHelp"></p>
 </section>
 <div id="app">
- <header><button id="back">‹ Back</button><button id="tgl">☰ Teams</button><button id="night">🌙</button><b id="who"></b><span id="net" title="Server connection"></span><span id="mgrs">--</span><button id="out" class="bad">⏻ Log out</button></header>
+ <header><button id="back" hidden>‹</button><button id="tgl" title="Teams">☰</button><span id="net" title="Server connection"></span><b id="who"></b><div id="hstat"><span id="clock">--:--</span><span id="mgrs">--</span></div><button id="night" title="Night mode">◐</button><button id="out" title="Log out">⏻</button></header>
  <main>
-  <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
-  <div class="view" id="v-chat"><div class="bar"><select id="to"></select></div><div id="log"></div>
-   <div class="compose"><button id="fileB">📎</button><input type="file" id="file" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send">➤</button></div></div>
+  <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams" class="hide"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
+  <div class="view" id="v-chat"><div class="bar"><span class="lab">To</span><select id="to"></select></div><div id="log"></div><div id="recbar"><b id="recT">REC 0:00</b><button id="recX">✕ Cancel</button><button class="pri" id="recS">■ Send</button></div>
+   <div class="compose"><button id="camB" title="Take photo">📷</button><button id="fileB" title="Photo or file">📎</button><input type="file" id="file" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send" title="Send">➤</button></div></div>
   <div class="view" id="v-req"></div>
+  <div class="view" id="v-alerts"><div class="panel"><b>Active requests</b><div id="alerts"></div></div><div class="panel"><b>Notifications</b><div id="notifs"></div></div></div>
+  <div class="view" id="v-aar"><div class="panel"><b>After action report</b><div class="card"><p style="margin:0 0 6px;color:var(--mut)">Timeline of everything for the patrol, with times, coordinates (lat/lon + MGRS) and its movement log.</p><div id="aarTeamW"><label>Team</label><select id="aarT"></select></div><div class="g2" style="margin-top:12px"><button id="aarV">Preview</button><button class="pri" id="aarB">⬇ Save .txt</button></div></div><pre id="aarOut" hidden></pre></div></div>
  </main>
- <nav><button data-v="map" class="act">Map</button><button data-v="chat">Chat</button><button data-v="req" id="navreq"></button></nav>
+ <nav><button data-v="map" class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button><button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/></svg>Chat</button><button data-v="req" id="navreq" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="M12 8v5M12 16v.5"/></svg>Actions</button><button data-v="alerts" id="navalr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Alerts</button><button data-v="aar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>Report</button></nav>
 </div>
 <script>
 // ---------- MGRS ----------
@@ -127,7 +173,7 @@ bc.onmessage=e=>{if(!srv)handle(e.data,false)};
 function setNet(ok){const n=$("net");if(n){n.className=srv?(ok?"on":"off"):"";n.title=srv?(ok?"Connected":"Offline: "+outbox.length+" waiting to send"):"Demo"}}
 function saveOutbox(){try{localStorage.setItem("c3outbox:"+me.name,JSON.stringify(outbox.map(({pin,...r})=>r)))}catch(e){}setNet(wsUp)}
 function wsFlush(){if(!wsUp)return;for(const o of outbox)if(!inflight.has(o.uid)){inflight.add(o.uid);ws.send(JSON.stringify({k:"ev",e:o}))}}
-function drop(uid){const n=outbox.length;outbox=outbox.filter(o=>o.uid!==uid);inflight.delete(uid);if(n!==outbox.length)saveOutbox()}
+function drop(uid,bad){const n=outbox.length;outbox=outbox.filter(o=>o.uid!==uid);inflight.delete(uid);if(n!==outbox.length)saveOutbox();const t=document.querySelector(`.st[data-u="${CSS.escape(uid)}"]`);if(t){t.textContent=bad?"✗ not sent":"✓";t.style.color=bad?"var(--bad)":"var(--ok)"}}
 function connect(){if(ws||!token)return;
  ws=new WebSocket(srv.replace(/^http/,"ws")+"/ws");
  ws.onopen=()=>ws.send(JSON.stringify({k:"hello",token,since:lastId}));
@@ -136,7 +182,7 @@ function connect(){if(ws||!token)return;
   else if(m.k==="ev"){for(const o of m.e){if(o.seq)lastId=Math.max(lastId,o.seq);if(myUids.has(o.uid))continue;try{handle(o,o.from===me.name)}catch(e){console.error(e)}}}
   else if(m.k==="synced"){if(quiet){quiet=false;renderNotifs();badge()}}
   else if(m.k==="ack")drop(m.uid);
-  else if(m.k==="nack"){if(m.retry){inflight.delete(m.uid);setTimeout(wsFlush,1500)}else{drop(m.uid);toast("Not accepted by server: "+m.msg,"sos")}}};
+  else if(m.k==="nack"){if(m.retry){inflight.delete(m.uid);setTimeout(wsFlush,1500)}else{drop(m.uid,true);toast("Not accepted by server: "+m.msg,"sos")}}};
  ws.onclose=e=>{const was=ws;ws=null;wsUp=false;setNet(false);if(leaving||!token)return;
   if(e.code===4001)return logout("You were logged out by the server.");
   setTimeout(connect,Math.min(30000,1000*2**retry++)*(0.7+Math.random()*.6))}}
@@ -147,9 +193,9 @@ async function logout(why){if(leaving)return;leaving=true;
  if(srv&&token)await Promise.race([fetch(srv+"/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token}}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
  token="";try{localStorage.removeItem("c3sess");sessionStorage.setItem("c3msg",why||"")}catch(e){}
  if(window.AndroidBridge&&AndroidBridge.clearSession)AndroidBridge.clearSession();if(ws)ws.close();location.reload()}
-function notify(o,text,c){if(o.from===me.name)return;notifs.unshift({ts:o.ts,from:o.from,text,c});notifs.length=Math.min(notifs.length,200);if(cur!=="req"&&!quiet)unread++;badge();renderNotifs()}
-function renderNotifs(){const e=$("notifs");if(!e||quiet)return;e.innerHTML=notifs.map(n=>`<div class="nt ${n.c||""}"><small>${esc(n.from)} · ${new Date(n.ts).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"})}</small>${esc(n.text)}</div>`).join("")||"<p style='color:var(--mut)'>No notifications yet.</p>"}
-function badge(){const b=$("navreq");if(b&&b.dataset.l)b.innerHTML=esc(b.dataset.l)+(unread?`<span class="badge">${unread}</span>`:"")}
+function notify(o,text,c){if(o.from===me.name)return;notifs.unshift({ts:o.ts,from:o.from,text,c});notifs.length=Math.min(notifs.length,200);if(cur!=="alerts"&&!quiet)unread++;badge();renderNotifs()}
+function renderNotifs(){const e=$("notifs");if(!e||quiet)return;e.innerHTML=notifs.map(n=>`<div class="nt ${n.c||""}"><small><b>${esc(n.from)}</b>${new Date(n.ts).toLocaleString([],{hour:"2-digit",minute:"2-digit",second:"2-digit",day:"2-digit",month:"short"})}</small>${esc(n.text)}</div>`).join("")||"<div class='empty'>No notifications yet.</div>"}
+function badge(){const b=$("navalr");if(!b)return;let x=b.querySelector(".badge");if(!unread){if(x)x.remove();return}if(!x){x=document.createElement("span");x.className="badge";b.appendChild(x)}x.textContent=unread>99?"99+":unread}
 const forMe=o=>!o.to||o.to==="ALL"||o.to===me.name||o.from===me.name;
 function toast(t,c){if(quiet)return;const e=$("toast");e.textContent=t;e.className=c||"";e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",6000);navigator.vibrate&&navigator.vibrate(c==="sos"?[300,100,300]:100)}
 function handle(o,mine){
@@ -171,7 +217,7 @@ function handle(o,mine){
  else if(o.t==="team"){if(o.old&&o.old!==o.key){delete patrols[o.old];if(sos[o.old]){sos[o.key]=sos[o.old];delete sos[o.old]}}patrols[o.key]=o.data;refreshTo();drawPatrols()}
  else if(o.t==="delteam"){delete patrols[o.key];delete sos[o.key];refreshTo();drawPatrols()}
  else if(o.t==="clear"){const had=sos[o.who];delete sos[o.who];drawPatrols();if(!mine&&had)notify(o,(o.who===o.from?"Cancelled own request: ":"Resolved "+o.who+": ")+had.kind)}
- else if((o.t==="msg"||o.t==="order")&&!mine&&forMe(o))notify(o,(o.t==="order"?"ORDER: ":"Message: ")+(o.text||o.fname||"attachment"),o.t==="order"?"sos":"");
+ else if((o.t==="msg"||o.t==="order")&&!mine&&forMe(o)){const mt=String(o.mime||""),att=o.data?(mt.startsWith("image")?"📷 Photo":mt.startsWith("audio")?"🎤 Voice message":"📎 "+(o.fname||"File")):"";notify(o,(o.t==="order"?"ORDER: ":"Message: ")+[o.text,att].filter(Boolean).join(" · "),o.t==="order"?"sos":"");if(att&&!quiet)toast(att+" from "+o.from)}
  if(["msg","order","sos","route","sitrep","mark"].includes(o.t)&&forMe(o)){msgs.push(o);addMsg(o)}
 }
 // ---------- NATO (APP-6) symbols ----------
@@ -317,13 +363,14 @@ function L_sit(o){if(!layers.s)return;L.marker(o.pos,{icon:L.divIcon({className:
 function overdue(){const now=Date.now();for(const n in patrols){const p=patrols[n];if(p.due&&now>p.due+12e4&&!p.alerted){p.alerted=true;sos[n]={from:n,kind:"OVERDUE CHECK-IN",pos:p.pos,m:toMGRS(...p.pos)};toast(n+" missed its check-in","sos");notify({from:n,ts:now},"Missed check-in (overdue) at "+sos[n].m,"sos");drawPatrols()}}}
 function dl(name,url){if(window.AndroidBridge)AndroidBridge.saveFile(name,url);else{const a=document.createElement("a");a.href=url;a.download=name;a.click()}}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[download]");if(a&&window.AndroidBridge){e.preventDefault();AndroidBridge.saveFile(a.getAttribute("download"),a.href)}});
-async function aar(team){if(!srv)return toast("The after action report needs a server connection");if(!team)return toast("Choose a team");
- toast("Preparing after action report for "+team+"…");
+async function aar(team,save){if(!srv)return toast("The after action report needs a server connection");if(!team)return toast("Choose a team");
+ const out=$("aarOut");if(!save){out.hidden=false;out.textContent="Generating report for "+team+"…"}
  try{const r=await fetch(srv+"/api/aar?team="+encodeURIComponent(team)+"&tz="+new Date().getTimezoneOffset(),{headers:{Authorization:"Bearer "+token}});
-  if(!r.ok){const j=await r.json().catch(()=>({}));return toast(j.error||"Report failed ("+r.status+")")}
+  if(!r.ok){const j=await r.json().catch(()=>({}));out.hidden=true;return toast(j.error||"Report failed ("+r.status+")")}
   const txt=await r.text(),name=(/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition")||"")||[,"AAR-"+team+".txt"])[1];
-  dl(name,"data:text/plain;charset=utf-8;base64,"+btoa(unescape(encodeURIComponent(txt))));toast("Saved "+name)}
- catch(e){toast("Cannot reach the server for the report")}}
+  out.hidden=false;out.textContent=txt;
+  if(save){dl(name,"data:text/plain;charset=utf-8;base64,"+btoa(unescape(encodeURIComponent(txt))));toast("Saved "+name+" to Downloads")}}
+ catch(e){out.hidden=true;toast("Cannot reach the server for the report")}}
 const sha=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 let fails=0,lock=0;
 async function pinCheck(){const pin=$("pin").value;
@@ -365,31 +412,48 @@ function selPatrol(n){$("to").value=n;show("chat")}
 function addMsg(o){const d=document.createElement("div"),mine=o.from===me.name;
  d.className="m "+(mine?"me ":"")+(o.t==="order"?"ord ":"")+(o.t==="sos"||o.t==="sitrep"?"sos":"");
  let b=o.t==="sos"?`<b>${esc(o.kind)}</b> at ${esc(o.m)}`:o.t==="sitrep"?`<b>Contact report</b>: ${esc(o.size)} · ${esc(o.act)} · heading ${esc(o.dir)} at ${esc(o.m)}<br>${esc(o.notes||"")}`:o.t==="route"?`<b>Route</b> A ${esc(o.a)} → B ${esc(o.b)}`:esc(o.text||"");
- if(o.data&&/^data:/.test(o.data)){const mt=String(o.mime||""),u=esc(o.data);if(mt.startsWith("audio"))b+=`<audio controls src="${u}"></audio>`;else if(mt.startsWith("image"))b+=`<br><img src="${u}" style="max-width:100%;border-radius:6px">`;else b+=`<br><a download="${esc(o.fname)}" href="${u}">📄 ${esc(o.fname)}</a>`}
- d.innerHTML=`<small>${esc(o.from)}${o.to&&o.to!=="ALL"?" → "+esc(o.to):""} · ${new Date(o.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small>${b}`;
+ if(o.data&&/^data:/.test(o.data)){const mt=String(o.mime||""),u=esc(o.data);if(mt.startsWith("audio"))b+=`<audio controls src="${u}"></audio>`;else if(mt.startsWith("image"))b+=`<img src="${u}" alt="photo" onclick="window.open(this.src)">`;else b+=`<br><a download="${esc(o.fname)}" href="${u}">📄 ${esc(o.fname)}</a>`}
+ const st=mine&&srv?`<span class="st" data-u="${esc(o.uid)}">${outbox.some(x=>x.uid===o.uid)?"⏳":"✓"}</span>`:"";
+ d.innerHTML=`<small><span>${esc(o.from)}${o.to&&o.to!=="ALL"?" → "+esc(o.to):o.to==="ALL"?" → ALL":""}</span><span>${new Date(o.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span>${st}</small>${b}`;
  $("log").appendChild(d);$("log").scrollTop=1e9}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dest=()=>me.role==="admin"?$("to").value:"COMMAND";
 function sendText(){const v=$("txt").value.trim();if(!v)return;send({t:me.role==="admin"?"order":"msg",to:dest(),text:v});$("txt").value=""}
-function sendBlob(blob,fname){const r=new FileReader();r.onload=()=>send({t:"msg",to:dest(),text:"",data:r.result,mime:blob.type||"application/octet-stream",fname});r.readAsDataURL(blob)}
-let rec,chunks=[];
-async function toggleMic(){
- if(rec&&rec.state==="recording"){rec.stop();return}
- try{const s=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(s);chunks=[];
-  rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());$("mic").classList.remove("bad");sendBlob(new Blob(chunks,{type:rec.mimeType}),"voice")};
-  rec.start();$("mic").classList.add("bad")}catch(e){toast("Microphone blocked. Allow microphone access.")}}
+const MAX_ATT=6*1024*1024,EXT={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",gif:"image/gif",pdf:"application/pdf",m4a:"audio/mp4",mp3:"audio/mpeg",ogg:"audio/ogg",webm:"audio/webm",txt:"text/plain"};
+function sendBlob(blob,fname,mime){mime=mime||blob.type||EXT[(String(fname).split(".").pop()||"").toLowerCase()]||"application/octet-stream";
+ if(blob.size>MAX_ATT)return toast(`Too large to send (${(blob.size/1048576).toFixed(1)} MB, max 6 MB)`,"sos");
+ const r=new FileReader();r.onload=()=>{const data=String(r.result).replace(/^data:[^;,]*/,"data:"+mime);send({t:"msg",to:dest(),text:"",data,mime,fname});toast("Sending "+(mime.startsWith("image")?"photo":mime.startsWith("audio")?"voice message":fname)+" to "+dest()+"…")};
+ r.onerror=()=>toast("Could not read the file","sos");r.readAsDataURL(blob)}
+// Photos are scaled to max 1600 px JPEG so they send fast on weak links; anything that cannot be decoded is sent as is.
+async function sendFile(f){if(!f)return;const mime=f.type||EXT[(f.name.split(".").pop()||"").toLowerCase()]||"";
+ if(/^image\/(jpeg|png|webp|heic|heif)/.test(mime)){try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement("canvas");
+   c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+   const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));if(b)return sendBlob(b,(f.name||"photo").replace(/\.\w+$/,"")+".jpg","image/jpeg")}catch(e){}}
+ sendBlob(f,f.name||"file",mime)}
+let rec=null,recT0=0,recTimer=0,recCancel=false;
+async function toggleMic(){if(rec&&rec.state==="recording")return stopRec(false);
+ let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){return toast("Microphone blocked. Allow microphone access in the phone settings.","sos")}
+ const type=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||"";
+ const chunks=[];rec=new MediaRecorder(s,type?{mimeType:type}:{});recCancel=false;
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());clearInterval(recTimer);$("recbar").classList.remove("on");$("mic").classList.remove("bad");
+  const dur=Date.now()-recT0;rec=null;if(recCancel)return toast("Voice message discarded");
+  if(dur<1000)return toast("Too short. Tap 🎤, speak, then tap ■ Send.");
+  const b=new Blob(chunks,{type:(type||"audio/webm").split(";")[0]});sendBlob(b,"voice-"+Math.round(dur/1000)+"s",b.type)};
+ rec.start(250);recT0=Date.now();$("recbar").classList.add("on");$("mic").classList.add("bad");
+ const tick=()=>{const t=Math.floor((Date.now()-recT0)/1000);$("recT").textContent=`REC ${Math.floor(t/60)}:${String(t%60).padStart(2,"0")} → ${dest()}`;if(t>=120)stopRec(false)};tick();recTimer=setInterval(tick,500)}
+function stopRec(cancel){recCancel=cancel;if(rec&&rec.state==="recording")rec.stop()}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&rec&&rec.state==="recording"){stopRec(false);toast("Recording stopped: the app went to the background")}});
 // ---------- Views ----------
 function show(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("act",e.id==="v-"+v));
- document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act",b.dataset.v===v));cur=v;if(v==="req"){unread=0;badge()}if(v==="map")setTimeout(()=>map.invalidateSize(),50)}
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act",b.dataset.v===v));cur=v;if(v==="alerts"){unread=0;badge()}if(v==="map")setTimeout(()=>map.invalidateSize(),50)}
 function requestUI(){const v=$("v-req");
- const nl='<div class="panel"><b>Notifications</b><div id="notifs"></div></div>';
- if(me.role==="user"){$("navreq").dataset.l="Requests";
-  v.innerHTML=`<div id="sos"><button class="bad" data-k="EVAC">🚁 REQUEST EVAC</button><button style="background:var(--warn);color:#1a1100;font-weight:700" data-k="REINFORCEMENTS">➕ REQUEST REINFORCEMENTS</button><button id="nl" style="background:#fff;color:#c00;font-weight:700">🚑 MEDEVAC 9-LINE</button></div>
-  <div class="panel"><b>My status</b><div class="g2" style="margin-top:8px">${Object.keys(STAT).map(k=>`<button data-s="${k}" style="border-color:${STAT[k]}">${k}</button>`).join("")}</div>
-  <label>Check-in timer</label><select id="ci"><option value="0">Off</option><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option></select>
-  <p><button class="pri" id="okb" style="width:100%">✔ I'm OK, check in</button></p>
-  <button id="sit" style="width:100%">Report sighting / hazard</button><p><button data-k="CANCEL" style="width:100%">Cancel my request</button></p></div><div class="panel"><button class="pri" id="aarB" style="width:100%">📄 After action report (.txt)</button></div>`+nl;
-  $("aarB").onclick=()=>aar(me.name);
+ if(me.role==="user"){$("navreq").hidden=false;$("aarTeamW").hidden=true;
+  v.innerHTML=`<div id="sos"><button class="bad" data-k="EVAC">🚁 Request evac</button><button style="background:var(--warn);color:#1a1100;border-color:var(--warn)" data-k="REINFORCEMENTS">➕ Reinforce</button><button id="nl" style="background:#fff;color:#c00;border-color:#fff">🚑 Medevac 9-line</button></div>
+  <div class="panel"><b>My status</b><div class="g2">${Object.keys(STAT).map(k=>`<button data-s="${k}" style="border-left:4px solid ${STAT[k]}">${k}</button>`).join("")}</div></div>
+  <div class="panel"><b>Check-in</b><div class="card"><label style="margin-top:0">Check-in timer</label><select id="ci"><option value="0">Off</option><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option></select>
+  <p style="margin:10px 0 0"><button class="pri" id="okb" style="width:100%">✔ I'm OK — check in</button></p></div></div>
+  <div class="panel"><b>Report</b><div class="g2"><button id="sit">👁 Sighting / hazard</button><button data-k="CANCEL">✕ Cancel my request</button></div></div>`;
   v.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
    if(k==="CANCEL"){send({t:"clear",who:me.name});return toast("Request cancelled")}
    const p=patrols[me.name].pos;send({t:"sos",to:"COMMAND",kind:k,pos:p,m:toMGRS(...p)});toast(k+" sent to command")});
@@ -398,13 +462,16 @@ function requestUI(){const v=$("v-req");
   $("okb").onclick=()=>{ci.last=Date.now();ci.warned=false;send({t:"checkin"});toast("Checked in")};
   $("nl").onclick=()=>startMark("medevac");
   $("sit").onclick=()=>{show("map");$("mkmenu").style.display="block"};
-  setInterval(()=>{if(ci.min&&Date.now()-ci.last>ci.min*6e4&&!ci.warned){ci.warned=true;toast("CHECK IN NOW","sos")}},5000)}
- else{$("navreq").dataset.l="Alerts";
-  v.innerHTML=`<div class="panel"><b>Active requests</b><div id="alerts"></div></div><div class="panel"><b>After action report</b><label>Team</label><select id="aarT"></select><p><button class="pri" id="aarB" style="width:100%">📄 After action report (.txt)</button></p></div>`+nl;
-  fillAarTeams();
-  $("aarB").onclick=()=>aar($("aarT").value);
-  setInterval(()=>{$("alerts").innerHTML=Object.values(sos).map(s=>`<p>⚠ <b>${esc(s.from)}</b>: ${esc(s.kind)} at ${esc(s.m)} <button data-w="${esc(s.from)}">Resolve</button></p>`).join("")||"<p style='color:var(--mut)'>None.</p>";
-   $("alerts").querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>send({t:"clear",who:b.dataset.w}))},1000)}}
+  setInterval(()=>{if(ci.min&&Date.now()-ci.last>ci.min*6e4&&!ci.warned){ci.warned=true;toast("CHECK IN NOW","sos");notify({from:"SYSTEM",ts:Date.now()},"Check-in due now","sos")}},5000)}
+ else fillAarTeams();
+ // Alerts: active requests pinned on top, then every notification.
+ const act=()=>{const list=Object.values(sos).filter(x=>me.role==="admin"||x.from===me.name);
+  $("alerts").innerHTML=list.map(x=>`<div class="nt act"><small><b>${esc(x.from)}</b>ACTIVE</small>⚠ ${esc(x.kind)} at <span class="mono">${esc(x.m)}</span><br><button data-w="${esc(x.from)}">${me.role==="admin"?"✔ Resolve":"✕ Cancel"}</button> <button data-g="${esc(x.from)}">⌖ Show on map</button></div>`).join("")||"<div class='empty'>No active requests.</div>";
+  $("alerts").querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>send({t:"clear",who:b.dataset.w}));
+  $("alerts").querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const x=sos[b.dataset.g];if(x&&x.pos){show("map");map.flyTo(x.pos,16)}})};
+ act();setInterval(act,1000);renderNotifs();
+ $("aarV").onclick=()=>aar(me.role==="admin"?$("aarT").value:me.name,false);
+ $("aarB").onclick=()=>aar(me.role==="admin"?$("aarT").value:me.name,true)}
 // ---------- Start ----------
 $("pick").innerHTML=Object.keys(patrols).map(n=>`<option>${n}</option>`).join("");
 $("role").onchange=()=>$("pickWrap").style.display=$("role").value==="user"?"block":"none";
@@ -439,11 +506,12 @@ function enterApp(sess){
   try{outbox=JSON.parse(localStorage.getItem("c3outbox:"+me.name)||"[]");outbox.forEach(o=>myUids.add(o.uid))}catch(e){outbox=[]}
   if(window.AndroidBridge&&AndroidBridge.setSession)AndroidBridge.setSession(srv,token,me.name,nativePos())}
  if(me.role==="user"&&!patrols[me.name])patrols[me.name]={men:1,role:"Patrol",names:[],pos:base.slice()};
- $("login").style.display="none";$("app").style.display="flex";$("who").textContent=(me.role==="admin"?"Command · ":"Patrol · ")+me.name;
+ $("login").style.display="none";$("app").style.display="flex";$("who").innerHTML=`<small>${me.role==="admin"?"Command post":"Patrol unit"}</small>${esc(me.name)}`;
+ const clk=()=>{$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})};clk();setInterval(clk,1000);
  initMap();buildMk();drawPatrols();requestUI();badge();if(me.role==="admin")setInterval(overdue,5000);
  $("to").innerHTML=me.role==="admin"?`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join(""):`<option>COMMAND</option>`;
- if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">Route A→B</button><button data-m="danger">Danger zone</button><select id="rad" title="Danger zone radius" style="width:auto;min-height:52px">${[100,200,300,500,1000,2000].map(r=>`<option value="${r}"${r===300?" selected":""}>${r} m</option>`).join("")}</select><button id="locate">Center on patrols</button><button id="save">⬇ Save map area</button>`;
- else $("mapbar").innerHTML=`<button id="locate">My position</button><button id="save">⬇ Save map area</button>`;
+ if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">↗ Route A→B</button><button data-m="danger">⚠ Danger zone</button><select id="rad" title="Danger zone radius">${[100,200,300,500,1000,2000].map(r=>`<option value="${r}"${r===300?" selected":""}>${r} m</option>`).join("")}</select><button id="locate">⌖ All patrols</button><button id="save">⬇ Offline area</button>`;
+ else $("mapbar").innerHTML=`<button id="locate">⌖ My position</button><button id="save">⬇ Offline area</button>`;
  $("mapbar").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));$("save").onclick=saveArea;
  $("locate").onclick=()=>{if(me.role!=="admin")return map.flyTo(patrols[me.name].pos,16);const ps=Object.values(patrols).map(p=>p.pos);if(ps.length)map.fitBounds(ps,{padding:[40,40],maxZoom:16})};
  if(me.role==="user"){const rep=pos=>{const P=patrols[me.name];if(!P)return;P.pos=pos;if(!nativePos())send({t:"pos",pos});drawPatrols()};window.nativePos=(la,lo)=>{if($("gpsMode").value==="gps")rep([la,lo])};
@@ -451,7 +519,9 @@ function enterApp(sess){
   else setInterval(()=>{const P=patrols[me.name];if(!P)return;const p=P.pos;rep([p[0]+(Math.random()-.5)*.0006,p[1]+(Math.random()-.5)*.0006])},3000)}
  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
  $("send").onclick=sendText;$("txt").onkeydown=e=>e.key==="Enter"&&sendText();$("mic").onclick=toggleMic;
- $("fileB").onclick=()=>$("file").click();$("file").onchange=e=>{const f=e.target.files[0];if(f)sendBlob(f,f.name);e.target.value=""};
+ $("fileB").onclick=()=>$("file").click();$("camB").onclick=()=>$("cam").click();
+ for(const id of ["file","cam"])$(id).onchange=e=>{const f=e.target.files[0];e.target.value="";sendFile(f)};
+ $("recS").onclick=()=>stopRec(false);$("recX").onclick=()=>stopRec(true);
  $("out").onclick=()=>{const n=outbox.length;if(confirm(n?`Log out? ${n} item(s) not yet delivered will be sent at your next login.`:"Log out?"))logout()};
  $("back").onclick=goBack;
  if(srv){setNet(false);connect();loadTilesets()}}

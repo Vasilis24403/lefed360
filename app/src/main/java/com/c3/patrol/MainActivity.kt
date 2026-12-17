@@ -34,6 +34,13 @@ class MainActivity : AppCompatActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         chooser?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)); chooser = null
     }
+    // Camera button (<input capture>): the photo goes to Pictures/C3Patrol and is handed to the page.
+    private var cameraUri: Uri? = null
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = cameraUri; cameraUri = null
+        if (!ok && u != null) runCatching { contentResolver.delete(u, null, null) }
+        chooser?.onReceiveValue(if (ok && u != null) arrayOf(u) else null); chooser = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
@@ -65,7 +72,22 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 chooser?.onReceiveValue(null); chooser = cb
-                pickFile.launch(p.createIntent()); return true
+                try {
+                    if (p.isCaptureEnabled && p.acceptTypes.any { it.startsWith("image") }) {
+                        val v = ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, "C3_${System.currentTimeMillis()}.jpg")
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/C3Patrol")
+                        }
+                        cameraUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+                        takePhoto.launch(cameraUri!!)
+                    } else pickFile.launch(p.createIntent())
+                } catch (e: Exception) {
+                    // Never leave the page waiting: a pending chooser blocks every later file pick.
+                    chooser?.onReceiveValue(null); chooser = null
+                    Toast.makeText(this@MainActivity, "Cannot open: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+                return true
             }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

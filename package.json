@@ -1,0 +1,15 @@
+{
+  "name": "lefed360",
+  "private": true,
+  "description": "Root entry for hosts that run from the repo root (Render: yarn / yarn start). The server lives in server/.",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node server/test.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

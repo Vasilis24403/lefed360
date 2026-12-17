@@ -59,6 +59,9 @@ nav button.act{color:var(--acc)}nav button.act:after{content:"";position:absolut
 .compose{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line);align-items:center}.compose input[type=text]{flex:1;min-width:0;border-radius:22px;padding:11px 16px}
 .compose button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:19px}
 .loc{display:flex;gap:10px;align-items:center;margin-top:6px;padding:8px 10px;border:1px solid #2f9bff66;background:#0b2238;border-radius:8px;cursor:pointer}.loc>span{font-size:22px}.loc b{display:block;color:#cfe6ff;font-size:14px}.loc small{display:block;margin:0;font-size:11px}
+#rinfo{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:850;background:#0a0f14ee;border:1px solid var(--acc);border-left:4px solid var(--acc);border-radius:var(--r);padding:8px 14px;box-shadow:0 6px 18px #000a;cursor:pointer;white-space:nowrap;text-align:center}
+#rinfo b{display:block;font:800 22px/1.1 var(--mono);color:#fff}#rinfo small{display:block;color:var(--mut);font-size:11px;letter-spacing:.5px}#rinfo.done{border-color:var(--ok);border-left-color:var(--ok)}#rinfo.done b{color:var(--ok);font-size:17px}
+.rkm{transform:translate(-50%,-50%);opacity:.92;position:absolute;background:#0a0f14e6;border:1px solid #2f9bff;color:#fff;border-radius:12px;padding:2px 9px;font:700 12px/1.4 var(--mono);white-space:nowrap}
 #recbar{display:none;align-items:center;gap:10px;padding:8px 12px;background:#2a1214;border-top:1px solid var(--bad)}
 #recbar.on{display:flex}#recbar b{flex:1;font-family:var(--mono);color:#ffb4b4}#recbar b:before{content:"●";color:var(--bad);margin-right:8px;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.2}}
@@ -117,7 +120,7 @@ body.night .m.me{background:#2a0b0b;border-color:#4a1414}body.night button.pri{c
 <div id="app">
  <header><button id="back" hidden>‹</button><button id="tgl" title="Teams">☰</button><span id="net" title="Server connection"></span><b id="who"></b><div id="hstat"><span id="clock">--:--</span><span id="mgrs">--</span></div><button id="night" title="Night mode">◐</button><button id="out" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h11"/></svg></button></header>
  <main>
-  <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams" class="hide"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
+  <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams" class="hide"></div><div id="rinfo" hidden></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
   <div class="view" id="v-chat"><div class="bar"><span class="lab">To</span><select id="to"></select></div><div id="log"></div><div id="recbar"><b id="recT">REC 0:00</b><button id="recX">✕ Cancel</button><button class="pri" id="recS">■ Send</button></div>
    <div class="compose"><button id="locB" title="Send my coordinates">📍</button><button id="camB" title="Take photo">📷</button><button id="fileB" title="Photo or file">📎</button><input type="file" id="file" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send" title="Send">➤</button></div></div>
   <div class="view" id="v-req"></div>
@@ -342,7 +345,7 @@ function initMap(){map=L.map("map",{zoomControl:false}).setView(base,14);
  const upd=()=>{const c=map.getCenter();$("mgrs").textContent=toMGRS(c.lat,c.lng)};map.on("move",upd);upd();
  map.on("click",e=>mapTap(e.latlng));[0,100,400,1000].forEach(t=>setTimeout(()=>map.invalidateSize(),t));window.addEventListener("resize",()=>map.invalidateSize())}
 function patrolPopup(n){const p=patrols[n];return `<b>${esc(n)}</b><br>Men: ${p.men}<br>Role: ${esc(p.role)}<br>Status: ${esc(p.status||"—")}<br>Last seen: ${ago(p.seen)}<br>${p.names.map(esc).join(", ")}<br><code>${toMGRS(...p.pos)}</code>`+(me.role==="admin"?`<br><button class="pri" onclick="orders('${n}')">📋 Orders</button> <button onclick="selPatrol('${n}')">💬 Chat</button>`:"")}
-function drawPatrols(){if(!layers.p)return;renderTeams();layers.p.clearLayers();layers.t.clearLayers();
+function drawPatrols(){if(!layers.p)return;routeChip();renderTeams();layers.p.clearLayers();layers.t.clearLayers();
  for(const n in patrols){const p=patrols[n],s=sos[n],col=s?"#e5483a":(STAT[p.status]||"#8fbf7a");
   if(p.trail&&p.trail.length>1)L.polyline(p.trail,{color:col,weight:3,opacity:.7}).addTo(layers.t);
   L.marker(p.pos,{icon:L.divIcon({className:"",html:`<div class="nato" style="filter:drop-shadow(0 0 5px ${col}) drop-shadow(0 0 2px ${col})">${nato(p)}</div><div class="lbl ${s?"sos":""}">${esc(n)}${s?" ⚠ "+esc(s.kind):""}</div>`,iconSize:[0,0]})}).bindPopup(patrolPopup(n)).addTo(layers.p)}}
@@ -361,12 +364,25 @@ async function saveArea(){const t=tilesets.find(t=>map.hasLayer(t.layer))||tiles
  let done=0;const total=urls.length,work=async()=>{while(urls.length){try{await fetch(urls.pop(),{mode:"no-cors"})}catch(e){}if(++done%50===0)toast(`Saving map: ${done}/${total}`)}};
  await Promise.all([0,1,2,3].map(work));toast(`Saved ${total} tiles for offline use`)}
 const routes={};
-function drawRoute(o){if(o)routes[o.to||"ALL"]=o;layers.r.clearLayers();
+// Patrol: distance left along its route, from the point of the route nearest to its position.
+function routeLeft(r,pos){const pts=r.path&&r.path.length>1?r.path:[r.A,r.B];let bi=0,bd=Infinity;
+ pts.forEach((p,i)=>{const d=map.distance(pos,p);if(d<bd){bd=d;bi=i}});
+ let along=0;for(let i=bi;i<pts.length-1;i++)along+=map.distance(pts[i],pts[i+1]);
+ if(r._len==null){r._len=0;for(let i=0;i<pts.length-1;i++)r._len+=map.distance(pts[i],pts[i+1])}
+ const k=r.km!=null&&r._len>0?r.km*1000/r._len:1;return{left:along*k+(bd>30?bd:0),off:bd}}
+function routeChip(){const el=$("rinfo");if(!el||!map)return;const r=me.role==="user"&&routes[me.name],P=patrols[me.name];
+ if(!r||!P){el.hidden=true;return}el.hidden=false;const {left,off}=routeLeft(r,P.pos),km=x=>x>=1000?(x/1000).toFixed(2)+" km":Math.round(x)+" m";
+ const done=map.distance(P.pos,r.B)<40;el.classList.toggle("done",done);
+ const spd=r.mode==="car"?40:4.5,eta=Math.round(left/1000/spd*60);
+ el.innerHTML=done?`<b>✔ Objective reached</b><small>${esc(r.b)}</small>`:`<b>${km(left)}</b><small>to objective · total ${r.km!=null?r.km+" km":km(map.distance(r.A,r.B))} · ~${eta} min ${r.mode==="car"?"by vehicle":"on foot"}${off>150?" · "+km(off)+" off route":""}</small>`;
+ el.onclick=()=>showRoute(me.name)}
+function drawRoute(o){if(o)routes[o.to||"ALL"]=o;setTimeout(routeChip,0);layers.r.clearLayers();
  for(const k in routes){const r=routes[k],pts=r.path&&r.path.length>1?r.path:[r.A,r.B],c=r.mode==="direct"||!r.path?"#f5a524":"#2f9bff";
   L.polyline(pts,{color:"#000",weight:9,opacity:.45}).addTo(layers.r);
   L.polyline(pts,{color:c,weight:5,dashArray:r.path?null:"10 8"}).bindPopup(routeInfo(r)).addTo(layers.r);
   const pin=(p,t,col)=>L.marker(p,{icon:L.divIcon({className:"",iconSize:[0,0],html:`<div style="margin:-13px 0 0 -13px;width:26px;height:26px;border-radius:50%;background:${col};border:2px solid #fff;color:#fff;font:800 12px/22px system-ui;text-align:center;box-shadow:0 2px 6px #000a">${t}</div>`})}).bindPopup(routeInfo(r)).addTo(layers.r);
   pin(r.A,"A","#2f9bff");pin(r.B,"B","#22c55e");
+  if(r.km!=null){const mid=pts[Math.floor(pts.length/2)];L.marker(mid,{interactive:false,zIndexOffset:-1000,icon:L.divIcon({className:"",iconSize:[0,0],html:`<div class="rkm">${r.km} km${r.min!=null?" · ~"+r.min+" min":""}</div>`})}).addTo(layers.r)}
   L.marker(r.B,{icon:L.divIcon({className:"",iconSize:[0,0],html:`<div class="lbl" style="transform:translate(-50%,-40px);border-color:#22c55e">${esc(k)} ▸ OBJ</div>`})}).addTo(layers.r)}}
 const routeInfo=r=>`<b>Move order → ${esc(r.to||"ALL")}</b><br>A <code>${esc(r.a)}</code><br>B <code>${esc(r.b)}</code>`+(r.km!=null?`<br>${r.km} km${r.min!=null?" · ~"+r.min+" min":""} · ${r.mode==="car"?"vehicle":r.mode==="foot"?"on foot":"direct line"}`:"")+(r.text?`<br>“${esc(r.text)}”`:"");
 function showRoute(k){const r=routes[k];if(!r)return;show("map");map.fitBounds(L.latLngBounds(r.path||[r.A,r.B]),{padding:[50,50],maxZoom:17})}

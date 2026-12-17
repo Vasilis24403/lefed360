@@ -291,7 +291,8 @@ const ipOf = req => (TRUST_PROXY && (req.headers['cf-connecting-ip'] || String(r
 const originOk = (req, o) => !o || o === APP_ORIGIN || extraOrigins.includes(o) || o === `https://${req.headers.host}` || o === `http://${req.headers.host}`;
 function headers(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  // Map tile servers (OpenStreetMap) block requests without a Referer; send only our origin, never paths or tokens.
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   if (TRUST_PROXY) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const o = req.headers.origin;

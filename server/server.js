@@ -23,6 +23,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 // ---------------- Sessions ----------------
 const q = {
   user: db.prepare('SELECT * FROM users WHERE name=?'),
+  callsigns: db.prepare("SELECT name, role FROM users ORDER BY role='admin' DESC, name"),
   fail: db.prepare('UPDATE users SET fails=?, locked_until=? WHERE name=?'),
   okLogin: db.prepare('UPDATE users SET fails=0, locked_until=0 WHERE name=?'),
   newSess: db.prepare('INSERT INTO sessions(th,name,expires,created) VALUES(?,?,?,?)'),
@@ -328,6 +329,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/healthz') return json(res, 200, { ok: true, clients: clients.size, rssMB: Math.round(process.memoryUsage().rss / 1048576) });
     if (p === '/api/login' && req.method === 'POST') return await login(req, res);
     if (p === '/api/logout' && req.method === 'POST') { const t = bearer(req); if (t) q.delSess.run(sha(t)); return json(res, 200, { ok: true }); }
+    // Login screen picker: callsigns only (no PINs, no positions). Remove this line to hide the account list.
+    if (p === '/api/callsigns' && req.method === 'GET') return json(res, 200, { callsigns: q.callsigns.all().map(u => ({ name: u.name, role: u.role })) });
     if (p === '/api/me') { const s = session(bearer(req)); return s ? json(res, 200, { me: s }) : json(res, 401, { error: 'not logged in' }); }
     if (p === '/api/tilesets') { return session(bearer(req)) ? json(res, 200, tilesets()) : json(res, 401, { error: 'not logged in' }); }
     let m = p.match(/^\/tiles\/([\w-]+)\/(\d+)\/(\d+)\/(\d+)(\.\w+)?$/);

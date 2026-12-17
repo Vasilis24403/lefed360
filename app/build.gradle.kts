@@ -2,7 +2,7 @@
 android {
     namespace = "com.c3.patrol"
     compileSdk = 34
-    defaultConfig { applicationId = "com.c3.patrol"; minSdk = 29; targetSdk = 34; versionCode = 3; versionName = "0.4" }
+    defaultConfig { applicationId = "com.c3.patrol"; minSdk = 29; targetSdk = 34; versionCode = 4; versionName = "0.5" }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 

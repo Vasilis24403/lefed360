@@ -53,13 +53,14 @@ body.night .leaflet-control-layers,body.night .leaflet-popup-content-wrapper,bod
 #mkmenu{display:none;position:absolute;right:10px;bottom:84px;z-index:900;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:220px;overflow:hidden}
 .mki{display:flex;gap:10px;align-items:center;padding:6px 12px;min-height:54px;border-bottom:1px solid var(--line)}.mki .s,.rpsy{width:44px;height:34px;line-height:0;flex:none}
 #placebar{display:none;flex-wrap:wrap;position:absolute;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:2px solid var(--warn);padding:8px;gap:8px;align-items:center}#placebar span{flex:1 1 100%}#placebar button{flex:1 1 auto}
+.cs{display:flex;gap:6px;align-items:stretch}.cs input{flex:1;min-width:0}.cs button{flex:0 0 auto;min-width:52px}
 .rpl{max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:4px}.rpi{display:flex;gap:10px;align-items:center;padding:6px 10px;min-height:48px;border-bottom:1px solid var(--line)}.rpb{width:100%;text-align:left}
 </style></head><body>
 <div id="toast"></div>
 <section id="login">
  <h1>C3 Patrol Control</h1><p>Command, control, communications.</p>
  <label>Server address</label><input id="srv" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="e.g. c3.example.com (empty = offline demo)">
- <div id="srvWrap"><label>Callsign</label><input id="callsign" type="text" autocapitalize="characters" autocorrect="off" placeholder="e.g. ALPHA or COMMAND"></div>
+ <div id="srvWrap"><label>Callsign</label><div class="cs"><input id="callsign" type="text" autocapitalize="characters" autocorrect="off" placeholder="Pick ☰ or type, e.g. ALPHA"><button type="button" id="csBtn" title="Choose callsign">☰</button></div><div id="csList" class="rpl" style="display:none"></div></div>
  <div id="demoWrap"><label>Role</label><select id="role"><option value="admin">Command (admin)</option><option value="user">Patrol (user)</option></select>
  <div id="pickWrap" style="display:none"><label>Your patrol</label><select id="pick"></select></div></div>
  <label>Start position</label><select id="gpsMode"><option value="gps">Use phone GPS</option><option value="sim">Simulated (demo)</option></select>
@@ -406,8 +407,16 @@ const servedByServer=/^https?:$/.test(location.protocol)&&location.hostname!=="a
 function loginMode(){const on=!!$("srv").value.trim();$("srvWrap").style.display=on?"block":"none";$("demoWrap").style.display=on?"none":"block";
  $("pin").placeholder=on?"6–12 digits":"4+ digits (first login creates it)";
  $("loginHelp").textContent=on?"Log in with the callsign and PIN that Command gave you. Messages, positions and requests go through the server; anything sent while offline is queued and delivered on reconnect.":"Without a server address the app runs as an offline demo on this device only."}
-$("srv").oninput=loginMode;
-try{$("srv").value=localStorage.getItem("c3srv")||(servedByServer?location.origin:DEFAULT_SRV);const g=localStorage.getItem("c3gps");if(g)$("gpsMode").value=g}catch(e){}
+$("srv").oninput=()=>{loginMode();$("csList").style.display="none"};
+$("csBtn").onclick=async()=>{const L=$("csList");if(L.style.display!=="none"){L.style.display="none";return}
+ const s=normSrv($("srv").value);if(!s)return;L.textContent="Loading callsigns…";L.style.display="block";
+ const slow=setTimeout(()=>{L.textContent="Waking up the server, this can take up to a minute…"},3000);
+ try{const r=await fetch(s+"/api/callsigns"),j=await r.json();if(!r.ok)throw new Error(r.status);L.textContent="";
+  if(!j.callsigns.length){L.textContent="No accounts yet. Type your callsign.";return}
+  for(const u of j.callsigns){const b=document.createElement("button");b.type="button";b.className="rpi rpb";b.textContent=u.name+(u.role==="admin"?"  (Command)":"");
+   b.onclick=()=>{$("callsign").value=u.name;L.style.display="none";$("pin").focus()};L.appendChild(b)}}
+ catch(e){L.textContent="Could not load callsigns. Type yours instead."}finally{clearTimeout(slow)}};
+try{$("srv").value=localStorage.getItem("c3srv")||(servedByServer?location.origin:DEFAULT_SRV);$("callsign").value=localStorage.getItem("c3call")||"";const g=localStorage.getItem("c3gps");if(g)$("gpsMode").value=g}catch(e){}
 loginMode();
 $("go").onclick=async()=>{const s=normSrv($("srv").value);
  if(!s){me.role=$("role").value;me.name=me.role==="admin"?"COMMAND":$("pick").value;if(!await pinCheck())return;return enterApp()}
@@ -416,7 +425,7 @@ $("go").onclick=async()=>{const s=normSrv($("srv").value);
  try{const r=await fetch(s+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,pin})}),j=await r.json().catch(()=>({}));
   if(!r.ok)return toast(j.error||"Login failed ("+r.status+")");
   const sess={srv:s,token:j.token,name:j.me.name,role:j.me.role,gps:$("gpsMode").value};
-  try{localStorage.setItem("c3sess",JSON.stringify(sess));localStorage.setItem("c3srv",s);localStorage.setItem("c3gps",sess.gps)}catch(e){}
+  try{localStorage.setItem("c3sess",JSON.stringify(sess));localStorage.setItem("c3srv",s);localStorage.setItem("c3call",name);localStorage.setItem("c3gps",sess.gps)}catch(e){}
   $("pin").value="";enterApp(sess)}
  catch(e){toast("Cannot reach the server at "+s)}finally{clearTimeout(slow);$("go").disabled=false}};
 function enterApp(sess){

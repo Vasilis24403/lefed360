@@ -13,5 +13,5 @@ services:
         value: "22.14.0"
       - key: ADMIN_NAME
         value: COMMAND
-      - key: ADMIN_PIN
-        sync: false   # set in the dashboard: 6-12 digits
+      # Without ADMIN_PIN / SEED_PIN the server uses 123456 and creates 10 teams (ALPHA..JULIETT).
+      # Set them in the dashboard for anything beyond testing.

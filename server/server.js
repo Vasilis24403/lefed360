@@ -369,10 +369,28 @@ server.on('upgrade', (req, sock, head) => {
 server.listen(PORT, HOST, async () => {
   log(`C3 server on http://${HOST}:${PORT}  db=${require('./lib').DB_PATH}  web=${WEB_ROOT}`);
   // Hosts without a shell (e.g. Render free): create the command account from ADMIN_NAME / ADMIN_PIN if none exists.
-  if (!db.prepare("SELECT 1 FROM users WHERE role='admin'").get() && process.env.ADMIN_PIN) {
-    const name = String(process.env.ADMIN_NAME || 'COMMAND').toUpperCase();
-    try { await setUser(db, name, 'admin', String(process.env.ADMIN_PIN)); log('created command account', name, 'from ADMIN_PIN'); }
-    catch (e) { log('ADMIN_PIN bootstrap failed:', e.message); }
+  // Defaults for a test setup: COMMAND / 123456 and 10 teams with PIN 123456. Override with ADMIN_PIN,
+  // SEED_TEAMS (0 = none) and SEED_PIN. Only applied to an empty database, so real data is never touched.
+  const ADMIN = String(process.env.ADMIN_NAME || 'COMMAND').toUpperCase(), ADMIN_PIN = String(process.env.ADMIN_PIN || '123456');
+  if (!db.prepare("SELECT 1 FROM users WHERE role='admin'").get()) {
+    try { await setUser(db, ADMIN, 'admin', ADMIN_PIN); log('created command account', ADMIN); }
+    catch (e) { log('command account bootstrap failed:', e.message); }
+  }
+  const nTeams = Math.min(26, Math.max(0, parseInt(process.env.SEED_TEAMS ?? '10', 10) || 0)), teamPin = String(process.env.SEED_PIN || '123456');
+  if (nTeams && !db.prepare("SELECT 1 FROM users WHERE role='user'").get() && !db.prepare("SELECT 1 FROM events WHERE t IN ('team','delteam')").get()) {
+    const names = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'INDIA', 'JULIETT', 'KILO', 'LIMA', 'MIKE',
+      'NOVEMBER', 'OSCAR', 'PAPA', 'QUEBEC', 'ROMEO', 'SIERRA', 'TANGO', 'UNIFORM', 'VICTOR', 'WHISKEY', 'XRAY', 'YANKEE', 'ZULU'].slice(0, nTeams);
+    try {
+      for (const [i, key] of names.entries()) {
+        await setUser(db, key, 'user', teamPin);
+        const now = Date.now(), uid = 'seed-team-' + key, a = i * 2 * Math.PI / names.length;
+        const e = { t: 'team', uid, ts: now, from: ADMIN, role: 'admin', key,
+          data: { men: 4, role: 'Patrol', names: [], pos: [+(40.64 + 0.012 * Math.cos(a)).toFixed(5), +(22.94 + 0.016 * Math.sin(a)).toFixed(5)] } };
+        const r = q.addEvent.get(uid, now, now, ADMIN, null, 'team', '');
+        if (r) { e.seq = r.id; db.prepare('UPDATE events SET body=? WHERE id=?').run(JSON.stringify(e), r.id); }
+      }
+      log('created', names.length, 'teams:', names.join(' '));
+    } catch (e) { log('team bootstrap failed:', e.message); }
   }
   if (!db.prepare("SELECT 1 FROM users WHERE role='admin'").get()) log('No command account yet. Create one: node manage.js add-user COMMAND admin <6+ digit PIN>');
 });

@@ -183,6 +183,7 @@ function connect(){if(ws||!token)return;
   if(m.k==="auth"){if(!m.ok)return logout("Session expired. Log in again.");wsUp=true;retry=0;inflight.clear();if(!lastId)quiet=true;setNet(true);wsFlush()}
   else if(m.k==="ev"){for(const o of m.e){if(o.seq)lastId=Math.max(lastId,o.seq);if(myUids.has(o.uid))continue;try{handle(o,o.from===me.name)}catch(e){console.error(e)}}}
   else if(m.k==="synced"){if(quiet){quiet=false;renderNotifs();badge()}}
+  else if(m.k==="reload"){leaving=true;try{sessionStorage.setItem("c3msg","Command changed what you can see on the map.")}catch(x){}location.reload()}
   else if(m.k==="ack")drop(m.uid);
   else if(m.k==="nack"){if(m.retry){inflight.delete(m.uid);setTimeout(wsFlush,1500)}else{drop(m.uid,true);toast("Not accepted by server: "+m.msg,"sos")}}};
  ws.onclose=e=>{const was=ws;ws=null;wsUp=false;setNet(false);if(leaving||!token)return;

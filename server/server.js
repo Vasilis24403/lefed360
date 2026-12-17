@@ -219,7 +219,8 @@ async function accept(c, raw) {
     const u = q.user.get(e.key);
     if (u && u.role === 'user' && !!u.see_all !== e.data.see) {
       q.setSee.run(e.data.see ? 1 : 0, e.key);
-      for (const x of clients) if (x.me && x.me.name === e.key) x.ws.close(4002, 'permissions changed');
+      // Explicit message first: some proxies do not pass custom close codes through.
+      for (const x of clients) if (x.me && x.me.name === e.key) { sendJson(x.ws, { k: 'reload', msg: 'permissions changed' }); setTimeout(() => x.ws.close(4002, 'permissions changed'), 300); }
     }
   }
   if (e.t === 'delteam') kick(e.key);

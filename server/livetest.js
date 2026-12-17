@@ -20,7 +20,7 @@ function client(token, since = Date.now()) {
     ws.on('open', () => ws.send(JSON.stringify({ k: 'hello', token, since })));
     ws.on('message', d => { const m = JSON.parse(d);
       if (m.k === 'auth' && !m.ok) rej(new Error('auth')); if (m.k === 'synced') res();
-      if (m.k === 'ev') got.push(...m.e.map(e => ({ ...e, _at: Date.now() }))); if (m.k === 'ack' || m.k === 'nack') acks[m.uid] = m; });
+      if (m.k === 'ev') got.push(...m.e.map(e => ({ ...e, _at: Date.now() }))); if (m.k === 'ack' || m.k === 'nack') acks[m.uid] = m; if (m.k === 'reload') c.reload = true; });
     ws.on('error', rej); ws.on('close', code => { c.closed = code; rej(new Error('closed ' + code)); });
   });
   let n = 0;
@@ -72,7 +72,7 @@ function client(token, since = Date.now()) {
     ok(!P[names[0]].got.some(e => e.t === 'pos' && e.from !== names[0]), `${names[0]} does not see other patrols' positions`);
     // Command grants permission: the patrol's connection is told to reload, then it sees the others
     const u0 = cmd.send({ t: 'team', old: names[0], key: names[0], data: { men: 2, role: 'Test', names: [], pos: [40.6, 22.9], see: true } });
-    ok(await until(() => P[names[0]].closed === 4002), `${names[0]} told to reload after permission change`);
+    ok(await until(() => P[names[0]].reload), `${names[0]} told to reload after permission change`); P[names[0]].ws.close();
     P[names[0]] = client(tokens[names[0]], 0); await P[names[0]].ready;
     ok(await until(() => P[names[0]].got.some(e => e.t === 'team' && e.key === names[1])), `${names[0]} now sees the other teams`);
     const b2 = P[names[1]].send({ t: 'msg', to: 'ALL', text: 'second broadcast' });

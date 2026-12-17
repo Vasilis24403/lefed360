@@ -401,23 +401,24 @@ function requestUI(){const v=$("v-req");
 // ---------- Start ----------
 $("pick").innerHTML=Object.keys(patrols).map(n=>`<option>${n}</option>`).join("");
 $("role").onchange=()=>$("pickWrap").style.display=$("role").value==="user"?"block":"none";
+const DEFAULT_SRV="https://lefed360.onrender.com";
 const servedByServer=/^https?:$/.test(location.protocol)&&location.hostname!=="appassets.androidplatform.net";
 function loginMode(){const on=!!$("srv").value.trim();$("srvWrap").style.display=on?"block":"none";$("demoWrap").style.display=on?"none":"block";
  $("pin").placeholder=on?"6–12 digits":"4+ digits (first login creates it)";
  $("loginHelp").textContent=on?"Log in with the callsign and PIN that Command gave you. Messages, positions and requests go through the server; anything sent while offline is queued and delivered on reconnect.":"Without a server address the app runs as an offline demo on this device only."}
 $("srv").oninput=loginMode;
-try{$("srv").value=localStorage.getItem("c3srv")||(servedByServer?location.origin:"");const g=localStorage.getItem("c3gps");if(g)$("gpsMode").value=g}catch(e){}
+try{$("srv").value=localStorage.getItem("c3srv")||(servedByServer?location.origin:DEFAULT_SRV);const g=localStorage.getItem("c3gps");if(g)$("gpsMode").value=g}catch(e){}
 loginMode();
 $("go").onclick=async()=>{const s=normSrv($("srv").value);
  if(!s){me.role=$("role").value;me.name=me.role==="admin"?"COMMAND":$("pick").value;if(!await pinCheck())return;return enterApp()}
  const name=$("callsign").value.trim().toUpperCase(),pin=$("pin").value;if(!name||!pin)return toast("Enter callsign and PIN");
- $("go").disabled=true;
+ $("go").disabled=true;const slow=setTimeout(()=>toast("Waking up the server, this can take up to a minute…"),3000);
  try{const r=await fetch(s+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,pin})}),j=await r.json().catch(()=>({}));
   if(!r.ok)return toast(j.error||"Login failed ("+r.status+")");
   const sess={srv:s,token:j.token,name:j.me.name,role:j.me.role,gps:$("gpsMode").value};
   try{localStorage.setItem("c3sess",JSON.stringify(sess));localStorage.setItem("c3srv",s);localStorage.setItem("c3gps",sess.gps)}catch(e){}
   $("pin").value="";enterApp(sess)}
- catch(e){toast("Cannot reach the server at "+s)}finally{$("go").disabled=false}};
+ catch(e){toast("Cannot reach the server at "+s)}finally{clearTimeout(slow);$("go").disabled=false}};
 function enterApp(sess){
  if(sess){srv=sess.srv;token=sess.token;me={name:sess.name,role:sess.role};$("gpsMode").value=sess.gps||"gps";patrols={};
   try{outbox=JSON.parse(localStorage.getItem("c3outbox:"+me.name)||"[]");outbox.forEach(o=>myUids.add(o.uid))}catch(e){outbox=[]}

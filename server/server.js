@@ -5,6 +5,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const { DatabaseSync } = require('node:sqlite');
 const { WebSocketServer } = require('ws');
 const { openDb, hashPin, setUser, CALLSIGN } = require('./lib');
+const { buildAAR } = require('./aar');
 
 // On Render (RENDER is set by the platform) listen on all interfaces and trust its TLS proxy.
 const ON_RENDER = !!process.env.RENDER;
@@ -41,6 +42,8 @@ const q = {
   delMark: db.prepare('DELETE FROM marks WHERE id=?'),
   renameUser: db.prepare('UPDATE users SET name=? WHERE name=?'),
   delUser: db.prepare("DELETE FROM users WHERE name=? AND role='user'"),
+  allEvents: db.prepare('SELECT body FROM events ORDER BY id'),
+  track: db.prepare('SELECT ts, lat, lon FROM positions WHERE name=? ORDER BY ts'),
 };
 function session(token) {
   if (typeof token !== 'string' || token.length > 100) return null;
@@ -69,7 +72,8 @@ const KINDS = ['enemy', 'drone', 'ied', 'minefield', 'aed', 'medevac', 'cff'];
 const PRIVATE_KINDS = ['medevac', 'cff'];
 // Recipient for a private mark event: a patrol's own event goes to Command; Command's update goes to the owning patrol
 // (admins receive everything anyway).
-const privTo = (owner, me) => (me.role === 'admin' && owner !== me.name ? owner : 'COMMAND');
+// Patrol's private marks go patrol <-> Command. Marks Command places itself (e.g. call for fire) go to every unit.
+const privTo = (owner, me) => (me.role === 'admin' ? (owner !== me.name ? owner : 'ALL') : 'COMMAND');
 const MGRS = /^\d{1,2}[C-X] [A-Z]{2} \d{5} \d{5}$/, ID = /^[\w.-]{1,80}$/;
 const DATA_URL = /^data:[\w.+/-]{1,100}(;[\w=.,-]{1,60})*;base64,[A-Za-z0-9+/=]*$/;
 const MIME = /^[\w.+/-]{1,100}(;[\w=.,-]{1,60})*$/;
@@ -264,7 +268,7 @@ function headers(req, res) {
   res.setHeader('X-Frame-Options', 'DENY');
   if (TRUST_PROXY) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const o = req.headers.origin;
-  if (o && originOk(req, o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); }
+  if (o && originOk(req, o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition'); }
 }
 const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function body(req) {
@@ -331,6 +335,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/logout' && req.method === 'POST') { const t = bearer(req); if (t) q.delSess.run(sha(t)); return json(res, 200, { ok: true }); }
     // Login screen picker: callsigns only (no PINs, no positions). Remove this line to hide the account list.
     if (p === '/api/callsigns' && req.method === 'GET') return json(res, 200, { callsigns: q.callsigns.all().map(u => ({ name: u.name, role: u.role })) });
+    // After action report (text file). Patrols get their own; Command any team: /api/aar?team=ALPHA&tz=-120
+    if (p === '/api/aar' && req.method === 'GET') {
+      const s = session(bearer(req)); if (!s) return json(res, 401, { error: 'not logged in' });
+      const team = s.role === 'admin' ? String(url.searchParams.get('team') || '').toUpperCase() : s.name;
+      if (!CALLSIGN.test(team)) return json(res, 400, { error: 'Choose a team' });
+      const tz = Math.max(-840, Math.min(840, parseInt(url.searchParams.get('tz'), 10) || 0));
+      const events = q.allEvents.all().map(r => JSON.parse(r.body));
+      const txt = buildAAR({ team, events, fixes: q.track.all(team), requestedBy: s.name, tzMin: tz });
+      log('aar', team, 'for', s.name);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="AAR-${team}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt"` });
+      return res.end(txt);
+    }
     if (p === '/api/me') { const s = session(bearer(req)); return s ? json(res, 200, { me: s }) : json(res, 401, { error: 'not logged in' }); }
     if (p === '/api/tilesets') { return session(bearer(req)) ? json(res, 200, tilesets()) : json(res, 401, { error: 'not logged in' }); }
     let m = p.match(/^\/tiles\/([\w-]+)\/(\d+)\/(\d+)\/(\d+)(\.\w+)?$/);

@@ -114,7 +114,7 @@ const base=[40.6401,22.9444];
 let patrols={ALPHA:{men:4,role:"Recon",names:["Sgt. Papas","Cpl. Nikou","Pvt. Ioan","Pvt. Dima"],pos:[40.646,22.94]},
  BRAVO:{men:6,role:"Infantry",names:["Lt. Kosta","Sgt. Ilias","Cpl. Reza","Pvt. Mark","Pvt. Leo","Pvt. Sam"],pos:[40.636,22.952]},
  CHARLIE:{men:3,role:"Medic",names:["Sgt. Elena","Cpl. Tomas","Pvt. Ari"],pos:[40.632,22.934]}};
-let me={role:"admin",name:"COMMAND"},sos={},layers={},mode=null,tmp=[],map,msgs=[],logAll=[],marks={},pm=null,ci={min:0,last:Date.now(),warned:false};
+let me={role:"admin",name:"COMMAND"},sos={},layers={},mode=null,tmp=[],map,msgs=[],marks={},pm=null,ci={min:0,last:Date.now(),warned:false};
 const STAT={Moving:'#8fbf7a',Halted:'#5aa9d6','In contact':'#e5483a','Low supplies':'#f0a030'},ROLEICO=r=>/recon/i.test(r)?'🔭':/medic/i.test(r)?'✚':/inf/i.test(r)?'🪖':'▲',ago=t=>{if(!t)return'no data';const x=Math.round((Date.now()-t)/1e3);return x<90?x+'s ago':Math.round(x/60)+' min ago'};
 // srv = server base URL ("" = offline demo over BroadcastChannel). Transport is one WebSocket.
 // Offline queue: every event goes into `outbox` (saved in localStorage) until the server acks it; the server ignores repeats (uid).
@@ -157,7 +157,6 @@ function handle(o,mine){
  if(["order","route","danger","team","delteam"].includes(o.t)&&o.role!=="admin")return;
  if(o.t==="clear"&&o.who!==o.from&&o.role!=="admin")return;
  const P=patrols[o.from];if(P)P.seen=o.ts;
- if(o.t!=="pos")logAll.push([new Date(o.ts).toISOString(),o.from,o.t,o.to||"",String(o.text||o.kind||o.status||o.notes||o.m||"").replace(/\s+/g," ")]);
  if(o.t==="pos"){if(P){P.pos=o.pos;P.trail=(P.trail||[]).concat([o.pos]).slice(-80)}drawPatrols()}
  else if(o.t==="status"){if(P)P.status=o.status;drawPatrols();if(!mine){notify(o,"Status: "+o.status,o.status==="In contact"?"sos":"");if(o.status==="In contact")toast(o.from+" is IN CONTACT","sos")}}
  else if(o.t==="timer"){if(P){P.ci=o.min;P.due=o.min?o.ts+o.min*6e4:0;P.alerted=false}}
@@ -315,12 +314,16 @@ function sitrep(){const s=$("sheet"),p=patrols[me.name];s.style.display="block";
  $("sC").onclick=()=>s.style.display="none";
  $("sS").onclick=()=>{send({t:"sitrep",to:"COMMAND",pos:p.pos,m:toMGRS(...p.pos),size:$("sN").value,act:$("sA").value,dir:$("sD").value,notes:$("sT").value});s.style.display="none";toast("Report sent")}}
 function L_sit(o){if(!layers.s)return;L.marker(o.pos,{icon:L.divIcon({className:"",html:'<div style="margin:-19px 0 0 -20px;line-height:0">'+contactSym(o.act==="Armed")+'</div>',iconSize:[0,0]})}).bindPopup(`<b>Contact report</b> from ${esc(o.from)}<br>${esc(o.size)} · ${esc(o.act)} · heading ${esc(o.dir)}<br>${esc(o.notes||"")}<br><code>${esc(o.m)}</code>`).addTo(layers.s)}
-function overdue(){const now=Date.now();for(const n in patrols){const p=patrols[n];if(p.due&&now>p.due+12e4&&!p.alerted){p.alerted=true;sos[n]={from:n,kind:"OVERDUE CHECK-IN",pos:p.pos,m:toMGRS(...p.pos)};toast(n+" missed its check-in","sos");drawPatrols()}}}
+function overdue(){const now=Date.now();for(const n in patrols){const p=patrols[n];if(p.due&&now>p.due+12e4&&!p.alerted){p.alerted=true;sos[n]={from:n,kind:"OVERDUE CHECK-IN",pos:p.pos,m:toMGRS(...p.pos)};toast(n+" missed its check-in","sos");notify({from:n,ts:now},"Missed check-in (overdue) at "+sos[n].m,"sos");drawPatrols()}}}
 function dl(name,url){if(window.AndroidBridge)AndroidBridge.saveFile(name,url);else{const a=document.createElement("a");a.href=url;a.download=name;a.click()}}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[download]");if(a&&window.AndroidBridge){e.preventDefault();AndroidBridge.saveFile(a.getAttribute("download"),a.href)}});
-function exportLog(){const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
- const csv="time,from,type,to,detail\n"+logAll.map(r=>r.map(q).join(",")).join("\n");
- dl("c3-mission-log-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".csv","data:text/csv;base64,"+btoa(unescape(encodeURIComponent(csv))))}
+async function aar(team){if(!srv)return toast("The after action report needs a server connection");if(!team)return toast("Choose a team");
+ toast("Preparing after action report for "+team+"…");
+ try{const r=await fetch(srv+"/api/aar?team="+encodeURIComponent(team)+"&tz="+new Date().getTimezoneOffset(),{headers:{Authorization:"Bearer "+token}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));return toast(j.error||"Report failed ("+r.status+")")}
+  const txt=await r.text(),name=(/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition")||"")||[,"AAR-"+team+".txt"])[1];
+  dl(name,"data:text/plain;charset=utf-8;base64,"+btoa(unescape(encodeURIComponent(txt))));toast("Saved "+name)}
+ catch(e){toast("Cannot reach the server for the report")}}
 const sha=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 let fails=0,lock=0;
 async function pinCheck(){const pin=$("pin").value;
@@ -331,7 +334,8 @@ async function pinCheck(){const pin=$("pin").value;
  if(st!==h){if(++fails>=5){lock=Date.now()+3e4;fails=0}toast("Wrong PIN");return false}return true}
 $("night").onclick=()=>document.body.classList.toggle("night");
 // ---------- Teams panel ----------
-function refreshTo(){if(me.role!=="admin")return;const v=$("to").value;$("to").innerHTML=`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join("");$("to").value=v in patrols||v==="ALL"?v:"ALL"}
+function fillAarTeams(){const e=$("aarT");if(!e)return;const v=e.value;e.innerHTML=Object.keys(patrols).sort().map(n=>`<option>${esc(n)}</option>`).join("");if(v in patrols)e.value=v}
+function refreshTo(){if(me.role!=="admin")return;fillAarTeams();const v=$("to").value;$("to").innerHTML=`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join("");$("to").value=v in patrols||v==="ALL"?v:"ALL"}
 function renderTeams(){const el=$("teams");if(!el)return;const ad=me.role==="admin";
  el.innerHTML=Object.keys(patrols).map(n=>{const p=patrols[n],s=sos[n];return `<div class="tm ${s?"sos":""}" data-n="${esc(n)}"><div style="width:40px;height:31px;line-height:0">${nato(p)}</div><b>${esc(n)}</b><small>${p.men} men · ${esc(p.role)}</small><small style="color:${STAT[p.status]||"var(--mut)"}">${esc(p.status||"—")} · ${ago(p.seen)}</small>${s?`<small>⚠ ${esc(s.kind)}</small>`:""}${ad?`<button data-e="${esc(n)}">Edit</button>`:""}</div>`}).join("")+(ad?`<button class="pri" id="newT">+ New team</button>`:"");
  el.querySelectorAll(".tm").forEach(d=>d.onclick=e=>{if(e.target.dataset.e)return;const n=d.dataset.n;map.flyTo(patrols[n].pos,16);setTimeout(()=>layers.p.eachLayer(l=>{const c=l.getPopup&&l.getPopup();if(c&&String(c.getContent()).startsWith("<b>"+n+"<"))l.openPopup()}),900)});
@@ -384,7 +388,8 @@ function requestUI(){const v=$("v-req");
   <div class="panel"><b>My status</b><div class="g2" style="margin-top:8px">${Object.keys(STAT).map(k=>`<button data-s="${k}" style="border-color:${STAT[k]}">${k}</button>`).join("")}</div>
   <label>Check-in timer</label><select id="ci"><option value="0">Off</option><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option></select>
   <p><button class="pri" id="okb" style="width:100%">✔ I'm OK, check in</button></p>
-  <button id="sit" style="width:100%">Report sighting / hazard</button><p><button data-k="CANCEL" style="width:100%">Cancel my request</button></p></div>`+nl;
+  <button id="sit" style="width:100%">Report sighting / hazard</button><p><button data-k="CANCEL" style="width:100%">Cancel my request</button></p></div><div class="panel"><button class="pri" id="aarB" style="width:100%">📄 After action report (.txt)</button></div>`+nl;
+  $("aarB").onclick=()=>aar(me.name);
   v.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
    if(k==="CANCEL"){send({t:"clear",who:me.name});return toast("Request cancelled")}
    const p=patrols[me.name].pos;send({t:"sos",to:"COMMAND",kind:k,pos:p,m:toMGRS(...p)});toast(k+" sent to command")});
@@ -395,8 +400,9 @@ function requestUI(){const v=$("v-req");
   $("sit").onclick=()=>{show("map");$("mkmenu").style.display="block"};
   setInterval(()=>{if(ci.min&&Date.now()-ci.last>ci.min*6e4&&!ci.warned){ci.warned=true;toast("CHECK IN NOW","sos")}},5000)}
  else{$("navreq").dataset.l="Alerts";
-  v.innerHTML=`<div class="panel"><b>Active requests</b><div id="alerts"></div><label>Danger zone radius (m)</label><input id="rad" type="number" value="300"><p style="color:var(--mut)">Use Route and Danger buttons on the Map tab.</p><button id="exp" style="width:100%">Export mission log (CSV)</button></div>`+nl;
-  $("exp").onclick=exportLog;
+  v.innerHTML=`<div class="panel"><b>Active requests</b><div id="alerts"></div></div><div class="panel"><b>After action report</b><label>Team</label><select id="aarT"></select><p><button class="pri" id="aarB" style="width:100%">📄 After action report (.txt)</button></p></div>`+nl;
+  fillAarTeams();
+  $("aarB").onclick=()=>aar($("aarT").value);
   setInterval(()=>{$("alerts").innerHTML=Object.values(sos).map(s=>`<p>⚠ <b>${esc(s.from)}</b>: ${esc(s.kind)} at ${esc(s.m)} <button data-w="${esc(s.from)}">Resolve</button></p>`).join("")||"<p style='color:var(--mut)'>None.</p>";
    $("alerts").querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>send({t:"clear",who:b.dataset.w}))},1000)}}
 // ---------- Start ----------
@@ -436,7 +442,7 @@ function enterApp(sess){
  $("login").style.display="none";$("app").style.display="flex";$("who").textContent=(me.role==="admin"?"Command · ":"Patrol · ")+me.name;
  initMap();buildMk();drawPatrols();requestUI();badge();if(me.role==="admin")setInterval(overdue,5000);
  $("to").innerHTML=me.role==="admin"?`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join(""):`<option>COMMAND</option>`;
- if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">Route A→B</button><button data-m="danger">Danger zone</button><button id="locate">Center on patrols</button><button id="save">⬇ Save map area</button>`;
+ if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">Route A→B</button><button data-m="danger">Danger zone</button><select id="rad" title="Danger zone radius" style="width:auto;min-height:52px">${[100,200,300,500,1000,2000].map(r=>`<option value="${r}"${r===300?" selected":""}>${r} m</option>`).join("")}</select><button id="locate">Center on patrols</button><button id="save">⬇ Save map area</button>`;
  else $("mapbar").innerHTML=`<button id="locate">My position</button><button id="save">⬇ Save map area</button>`;
  $("mapbar").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));$("save").onclick=saveArea;
  $("locate").onclick=()=>{if(me.role!=="admin")return map.flyTo(patrols[me.name].pos,16);const ps=Object.values(patrols).map(p=>p.pos);if(ps.length)map.fitBounds(ps,{padding:[40,40],maxZoom:16})};

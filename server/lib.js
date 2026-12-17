@@ -28,6 +28,8 @@ function openDb() {
     CREATE INDEX IF NOT EXISTS positions_name_ts ON positions(name, ts);
   `);
   try { db.exec('ALTER TABLE marks ADD COLUMN kind TEXT'); } catch { /* already there */ }
+  // Patrols see other units only when Command allows it (team setting "can see other units").
+  try { db.exec('ALTER TABLE users ADD COLUMN see_all INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
   return db;
 }
 

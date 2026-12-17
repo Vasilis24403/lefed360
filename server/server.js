@@ -28,7 +28,7 @@ const q = {
   fail: db.prepare('UPDATE users SET fails=?, locked_until=? WHERE name=?'),
   okLogin: db.prepare('UPDATE users SET fails=0, locked_until=0 WHERE name=?'),
   newSess: db.prepare('INSERT INTO sessions(th,name,expires,created) VALUES(?,?,?,?)'),
-  sess: db.prepare('SELECT s.name, u.role FROM sessions s JOIN users u ON u.name=s.name WHERE s.th=? AND s.expires>?'),
+  sess: db.prepare('SELECT s.name, u.role, u.see_all FROM sessions s JOIN users u ON u.name=s.name WHERE s.th=? AND s.expires>?'),
   delSess: db.prepare('DELETE FROM sessions WHERE th=?'),
   delUserSess: db.prepare('DELETE FROM sessions WHERE name=?'),
   addEvent: db.prepare('INSERT INTO events(uid,ts,recv,sender,recipient,t,body) VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid) DO NOTHING RETURNING id'),
@@ -42,6 +42,7 @@ const q = {
   delMark: db.prepare('DELETE FROM marks WHERE id=?'),
   renameUser: db.prepare('UPDATE users SET name=? WHERE name=?'),
   delUser: db.prepare("DELETE FROM users WHERE name=? AND role='user'"),
+  setSee: db.prepare("UPDATE users SET see_all=? WHERE name=? AND role='user'"),
   allEvents: db.prepare('SELECT body FROM events ORDER BY id'),
   track: db.prepare('SELECT ts, lat, lon FROM positions WHERE name=? ORDER BY ts'),
 };
@@ -117,7 +118,13 @@ function clean(e, me) {
       need(SOS.includes(e.kind), 'bad request'); o.kind = e.kind; o.to = dest(e.to);
       o.pos = ll(e.pos, 'pos'); o.m = mgrs(e.m, 'MGRS'); break;
     case 'clear': o.who = call(e.who, 'who'); need(o.who === me.name || admin, 'command only'); break;
-    case 'route': adminOnly(); o.to = dest(e.to); o.A = ll(e.A, 'A'); o.B = ll(e.B, 'B'); o.a = mgrs(e.a, 'A'); o.b = mgrs(e.b, 'B'); break;
+    case 'route': adminOnly(); o.to = dest(e.to); o.A = ll(e.A, 'A'); o.B = ll(e.B, 'B'); o.a = mgrs(e.a, 'A'); o.b = mgrs(e.b, 'B');
+      // Optional road geometry and order details (Command's "move" orders).
+      if (e.path != null) { need(Array.isArray(e.path) && e.path.length >= 2 && e.path.length <= 3000, 'bad route path'); o.path = e.path.map(p => ll(p, 'route point')); }
+      if (e.km != null) { need(Number.isFinite(e.km) && e.km >= 0 && e.km < 10000, 'bad distance'); o.km = Math.round(e.km * 100) / 100; }
+      if (e.min != null) { need(Number.isFinite(e.min) && e.min >= 0 && e.min < 100000, 'bad duration'); o.min = Math.round(e.min); }
+      if (e.mode != null) { need(['foot', 'car', 'direct'].includes(e.mode), 'bad travel mode'); o.mode = e.mode; }
+      o.text = str(e.text, 500, 'order'); break;
     case 'danger': adminOnly(); o.c = ll(e.c, 'center'); need(Number.isFinite(e.r) && e.r > 0 && e.r <= 50000, 'bad radius');
       o.r = Math.round(e.r); o.m = mgrs(e.m, 'MGRS'); break;
     case 'mark': {
@@ -145,7 +152,7 @@ function clean(e, me) {
       need(e.data && typeof e.data === 'object', 'bad team');
       need(Number.isInteger(e.data.men) && e.data.men >= 0 && e.data.men <= 999, 'bad number of men');
       need(Array.isArray(e.data.names) && e.data.names.length <= 60, 'too many names');
-      o.data = { men: e.data.men, role: str(e.data.role, 40, 'role') || 'Patrol', names: e.data.names.map(n => str(String(n), 60, 'name')), pos: ll(e.data.pos, 'pos') };
+      o.data = { men: e.data.men, role: str(e.data.role, 40, 'role') || 'Patrol', names: e.data.names.map(n => str(String(n), 60, 'name')), pos: ll(e.data.pos, 'pos'), see: e.data.see === true };
       if (e.pin != null && e.pin !== '') { need(/^\d{6,12}$/.test(String(e.pin)), 'PIN must be 6 to 12 digits'); o._pin = String(e.pin); }
       break;
     case 'delteam': adminOnly(); o.key = call(e.key, 'Callsign'); break;
@@ -156,8 +163,18 @@ function clean(e, me) {
 
 // ---------------- WebSocket ----------------
 const clients = new Set();
-const canSee = (c, recipient, sender) =>
-  c.me.role === 'admin' || !recipient || recipient === 'ALL' || recipient === c.me.name || sender === c.me.name;
+/**
+ * What a client may receive. Command: everything. A patrol: its own events and those addressed to it; other units'
+ * positions, status, team records and traffic only with Command's permission (me.see). Without it, from the
+ * rest of the net it gets Command's broadcasts and hazard marks (IED, enemy, minefield...), which are safety information.
+ */
+function canSeeEv(me, e) {
+  if (me.role === 'admin' || e.from === me.name || e.to === me.name) return true;
+  if (e.t === 'team' || e.t === 'delteam') return me.see || e.key === me.name || e.old === me.name;
+  if (e.t === 'clear') return me.see || e.who === me.name;
+  if (e.to && e.to !== 'ALL') return false;
+  return me.see || e.role === 'admin' || e.t === 'mark' || e.t === 'unmark';
+}
 const sendJson = (ws, o) => { if (ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
 
 function broadcast(e) {
@@ -165,7 +182,7 @@ function broadcast(e) {
   for (const c of clients) {
     if (!c.me) continue;
     if (e.t === 'pos' && !c.wantPos) continue;
-    if (canSee(c, e.to, e.from)) sendJson(c.ws, msg);
+    if (canSeeEv(c.me, e)) sendJson(c.ws, msg);
   }
 }
 function kick(name) { for (const c of clients) if (c.me && c.me.name === name) c.ws.close(4001, 'logged out'); }
@@ -198,6 +215,13 @@ async function accept(c, raw) {
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
   if (e.t === 'team' && e.old && e.old !== e.key) kick(e.key);
+  if (e.t === 'team') { // visibility permission changed: store it and make that patrol's app reload with the new view
+    const u = q.user.get(e.key);
+    if (u && u.role === 'user' && !!u.see_all !== e.data.see) {
+      q.setSee.run(e.data.see ? 1 : 0, e.key);
+      for (const x of clients) if (x.me && x.me.name === e.key) x.ws.close(4002, 'permissions changed');
+    }
+  }
   if (e.t === 'delteam') kick(e.key);
   if (pin) {
     const u = q.user.get(e.key);
@@ -213,7 +237,8 @@ function replay(c, since) {
   for (;;) {
     const rows = q.eventsSince.all(since, admin, c.me.name, c.me.name);
     if (!rows.length) break;
-    sendJson(c.ws, '{"k":"ev","e":[' + rows.map(r => r.body).join(',') + ']}');
+    const vis = admin || c.me.see ? rows : rows.filter(r => canSeeEv(c.me, JSON.parse(r.body)));
+    if (vis.length) sendJson(c.ws, '{"k":"ev","e":[' + vis.map(r => r.body).join(',') + ']}');
     since = rows[rows.length - 1].id;
     if (rows.length < 200) break;
   }
@@ -223,12 +248,12 @@ function replay(c, since) {
 function onHello(c, m) {
   const s = session(m.token);
   if (!s) { sendJson(c.ws, { k: 'auth', ok: false }); return c.ws.close(4001, 'bad token'); }
-  c.me = { name: s.name, role: s.role }; c.wantPos = m.pos !== false;
+  c.me = { name: s.name, role: s.role, see: !!s.see_all }; c.wantPos = m.pos !== false;
   let since = Number.isInteger(m.since) ? m.since : 0;
   if (since < 0) since = q.maxId.get().m;       // native client: only new events
   sendJson(c.ws, { k: 'auth', ok: true, me: c.me });
   if (c.wantPos && !m.since) {
-    const p = q.recentPos.all(Date.now() - 864e5).map(r => ({ t: 'pos', from: r.name, role: 'user', ts: r.ts, pos: [r.lat, r.lon], uid: 'p' }));
+    const p = q.recentPos.all(Date.now() - 864e5).filter(r => c.me.role === 'admin' || c.me.see || r.name === c.me.name).map(r => ({ t: 'pos', from: r.name, role: 'user', ts: r.ts, pos: [r.lat, r.lon], uid: 'p' }));
     for (let i = 0; i < p.length; i += 500) sendJson(c.ws, { k: 'ev', e: p.slice(i, i + 500) });
   }
   const last = replay(c, since);
@@ -341,7 +366,8 @@ const server = http.createServer(async (req, res) => {
       const team = s.role === 'admin' ? String(url.searchParams.get('team') || '').toUpperCase() : s.name;
       if (!CALLSIGN.test(team)) return json(res, 400, { error: 'Choose a team' });
       const tz = Math.max(-840, Math.min(840, parseInt(url.searchParams.get('tz'), 10) || 0));
-      const events = q.allEvents.all().map(r => JSON.parse(r.body));
+      const me = { name: s.name, role: s.role, see: !!s.see_all };
+      const events = q.allEvents.all().map(r => JSON.parse(r.body)).filter(e => canSeeEv(me, e));
       const txt = buildAAR({ team, events, fixes: q.track.all(team), requestedBy: s.name, tzMin: tz });
       log('aar', team, 'for', s.name);
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',

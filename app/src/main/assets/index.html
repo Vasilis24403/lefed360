@@ -32,6 +32,7 @@ header b{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15;
 header b small{font-weight:600;font-size:10px;letter-spacing:1.5px;color:var(--acc);text-transform:uppercase}
 header button{min-height:40px;min-width:40px;padding:6px 10px;background:transparent;border-color:transparent;font-size:18px;line-height:1}
 header button:hover{background:var(--panel2)}
+#out{display:flex;align-items:center;justify-content:center;color:#ff8a8a;border-color:#5a2226;background:#2a1214;padding:6px 9px}
 #hstat{display:flex;flex-direction:column;align-items:flex-end;font-family:var(--mono);font-size:11px;line-height:1.3;color:var(--mut)}
 #mgrs{color:var(--warn);font-size:12px}#clock{color:var(--txt)}
 #net{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none;box-shadow:0 0 0 3px #ffffff10}#net.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}#net.off{background:var(--bad);box-shadow:0 0 8px var(--bad)}
@@ -67,6 +68,7 @@ nav button.act{color:var(--acc)}nav button.act:after{content:"";position:absolut
 .nt.sos{border-left-color:var(--bad);background:#1d1013}.nt.act{border-color:var(--bad);background:#2a1214}.nt.act button{min-height:34px;padding:4px 12px;margin-top:6px;font-size:13px}
 .nt small{display:flex;gap:8px;color:var(--mut);font-size:11px;font-family:var(--mono)}.nt small b{color:var(--txt);font-family:inherit}
 .empty{color:var(--mut);padding:18px 4px;text-align:center}
+.chk{display:flex!important;gap:10px;align-items:center;text-transform:none!important;letter-spacing:0!important;font-size:14px!important;color:var(--txt)!important;margin-top:16px!important}.chk input{width:22px;height:22px;flex:none}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #sos{display:grid;gap:10px;padding:14px 14px 4px;grid-template-columns:1fr 1fr}#sos button{min-height:88px;font-size:16px;letter-spacing:.5px;text-transform:uppercase}#sos button:first-child{grid-column:1/-1;min-height:96px;font-size:20px}
 #aarOut{white-space:pre;overflow:auto;font-family:var(--mono);font-size:11px;line-height:1.45;background:#070b0f;border:1px solid var(--line);border-radius:var(--r);padding:10px;max-height:52vh;margin:10px 0 0}
@@ -112,7 +114,7 @@ body.night .m.me{background:#2a0b0b;border-color:#4a1414}body.night button.pri{c
  <p style="font-size:12px" id="loginHelp"></p>
 </section>
 <div id="app">
- <header><button id="back" hidden>‹</button><button id="tgl" title="Teams">☰</button><span id="net" title="Server connection"></span><b id="who"></b><div id="hstat"><span id="clock">--:--</span><span id="mgrs">--</span></div><button id="night" title="Night mode">◐</button><button id="out" title="Log out">⏻</button></header>
+ <header><button id="back" hidden>‹</button><button id="tgl" title="Teams">☰</button><span id="net" title="Server connection"></span><b id="who"></b><div id="hstat"><span id="clock">--:--</span><span id="mgrs">--</span></div><button id="night" title="Night mode">◐</button><button id="out" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h11"/></svg></button></header>
  <main>
   <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams" class="hide"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
   <div class="view" id="v-chat"><div class="bar"><span class="lab">To</span><select id="to"></select></div><div id="log"></div><div id="recbar"><b id="recT">REC 0:00</b><button id="recX">✕ Cancel</button><button class="pri" id="recS">■ Send</button></div>
@@ -184,6 +186,7 @@ function connect(){if(ws||!token)return;
   else if(m.k==="ack")drop(m.uid);
   else if(m.k==="nack"){if(m.retry){inflight.delete(m.uid);setTimeout(wsFlush,1500)}else{drop(m.uid,true);toast("Not accepted by server: "+m.msg,"sos")}}};
  ws.onclose=e=>{const was=ws;ws=null;wsUp=false;setNet(false);if(leaving||!token)return;
+  if(e.code===4002){try{sessionStorage.setItem("c3msg","Command changed what you can see on the map.")}catch(x){}return location.reload()}
   if(e.code===4001)return logout("You were logged out by the server.");
   setTimeout(connect,Math.min(30000,1000*2**retry++)*(0.7+Math.random()*.6))}}
 window.addEventListener("online",()=>{retry=0;connect()});
@@ -222,6 +225,7 @@ function handle(o,mine){
 }
 // ---------- NATO (APP-6) symbols ----------
 const NICON=r=>{r=String(r);
+ if(/checkpoint/i.test(r))return '<path d="M6 12L30 44L54 12" stroke-width="1.6" opacity=".35"/><text x="30" y="35" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="900" fill="#000" stroke="none">CP</text>';
  if(/mech/i.test(r))return '<path d="M6 12L54 44M54 12L6 44"/><ellipse cx="30" cy="28" rx="13" ry="7"/>';
  if(/inf/i.test(r))return '<path d="M6 12L54 44M54 12L6 44"/>';
  if(/recon|scout/i.test(r))return '<path d="M6 44L54 12"/>';
@@ -237,10 +241,10 @@ const NICON=r=>{r=String(r);
 const NECH=n=>n<=3?'<circle cx="30" cy="6" r="3"/><path d="M26 11L34 1"/>':n<=9?'<circle cx="30" cy="6" r="2.6" fill="#000"/>':n<=19?'<circle cx="25" cy="6" r="2.6" fill="#000"/><circle cx="35" cy="6" r="2.6" fill="#000"/>':n<=49?'<circle cx="22" cy="6" r="2.6" fill="#000"/><circle cx="30" cy="6" r="2.6" fill="#000"/><circle cx="38" cy="6" r="2.6" fill="#000"/>':'<path d="M30 0V11"/>';
 const nato=(p,ne)=>`<svg viewBox="0 0 60 46" width="100%" height="100%" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="12" width="48" height="32" fill="#80e0ff"/>${NICON(p.role)}${ne?"":NECH(p.men)}</svg>`;
 const contactSym=armed=>armed?'<svg viewBox="0 0 60 56" width="40" height="37" stroke="#000" stroke-width="2.5"><polygon points="30,3 57,28 30,53 3,28" fill="#ff8080"/></svg>':'<svg viewBox="0 0 60 56" width="40" height="37" stroke="#000" stroke-width="2.5"><g fill="#ffff80"><circle cx="21" cy="19" r="11"/><circle cx="39" cy="19" r="11"/><circle cx="21" cy="37" r="11"/><circle cx="39" cy="37" r="11"/></g><rect x="20" y="18" width="20" height="20" fill="#ffff80" stroke="none"/></svg>';
-const ROLES=["Infantry","Mechanized infantry","Armor","Recon","Artillery","Mortar","Anti-tank","Air defense","Engineer","Signal","Medic"],HD=["N","NE","E","SE","S","SW","W","NW","Unknown"];
+const ROLES=["Checkpoint","Infantry","Mechanized infantry","Armor","Recon","Artillery","Mortar","Anti-tank","Air defense","Engineer","Signal","Medic"],HD=["N","NE","E","SE","S","SW","W","NW","Unknown"];
 const hsym=(p,ne)=>`<svg viewBox="0 0 60 62" width="100%" height="100%" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><g transform="translate(0 9)"><polygon points="30,3 57,28 30,53 3,28" fill="#ff8080"/><g transform="translate(30 28) scale(.6) translate(-30 -28)">${NICON(p.role)}</g></g>${ne?"":NECH(p.men)}</svg>`;
 const SVGX=(inner,stk)=>`<svg viewBox="0 0 60 56" width="100%" height="100%" stroke="${stk||"#000"}" stroke-width="2.5" stroke-linejoin="round">${inner}</svg>`;
-const MKL={enemy:"Enemy unit",drone:"Drone",ied:"IED",minefield:"Minefield",aed:"AED",medevac:"MEDEVAC 9-line",cff:"Orders – Call for fire"},FL={obs:"1 Observer",wo:"2 Warning order",tgt:"4 Target",ammo:"5 Ammunition",rounds:"Rounds",dc:"Danger close",ctl:"6 Method of control",role:"Role",size:"Personnel",vehicles:"Vehicles",strength:"Strength",activity:"Activity",heading:"Heading",conf:"Confidence",status:"Status",type:"Type",count:"Count",alt:"Altitude",freq:"2 Freq / call sign",pa:"3 Urgent (A)",pb:"3 Urgent-surgical (B)",pc:"3 Priority (C)",pd:"3 Routine (D)",pe:"3 Convenience (E)",equip:"4 Special equipment",litter:"5 Litter patients",amb:"5 Ambulatory patients",sec:"6 Security at site",mark:"7 Site marking",nat:"8 Patients",nbc:"9 Contamination",terrain:"9 Terrain"};
+const MKL={enemy:"Enemy unit",drone:"Drone",ied:"IED",minefield:"Minefield",aed:"AED",medevac:"MEDEVAC 9-line",cff:"Orders – Call for fire",danger:"Danger zone"},FL={obs:"1 Observer",wo:"2 Warning order",tgt:"4 Target",ammo:"5 Ammunition",rounds:"Rounds",dc:"Danger close",ctl:"6 Method of control",role:"Role",size:"Personnel",vehicles:"Vehicles",strength:"Strength",activity:"Activity",heading:"Heading",conf:"Confidence",status:"Status",type:"Type",count:"Count",alt:"Altitude",freq:"2 Freq / call sign",pa:"3 Urgent (A)",pb:"3 Urgent-surgical (B)",pc:"3 Priority (C)",pd:"3 Routine (D)",pe:"3 Convenience (E)",equip:"4 Special equipment",litter:"5 Litter patients",amb:"5 Ambulatory patients",sec:"6 Security at site",mark:"7 Site marking",nat:"8 Patients",nbc:"9 Contamination",terrain:"9 Terrain"};
 const FORMS={
  cff:[["obs","1. Observer call sign","text","@call"],["wo","2. Warning order","sel",["Adjust fire","Fire for effect","Suppress","Immediate suppression"]],
   ["tgt","4. Target description","sel",["Infantry in the open","Infantry dug in","Vehicles","Armor","Bunker / position","Mortar / artillery","Other"]],["size","Target size: personnel / vehicles","number",0],
@@ -297,7 +301,8 @@ function markForm(kind,geom){const s=$("sheet");s.style.display="block";
 function startMark(kind){$("mkmenu").style.display="none";show("map");mode=null;tmp=[];document.querySelectorAll("#mapbar [data-m]").forEach(b=>b.classList.remove("on"));pm={kind,pts:[]};placebar()}
 function placebar(){const b=$("placebar");if(!pm){b.style.display="none";layers.x&&layers.x.clearLayers();return}
  b.style.display="flex";const mf=pm.kind==="minefield";
- b.innerHTML=(mf?`<span>Minefield: tap each corner on the map, or add corners below (${pm.pts.length} so far)</span>`:`<span>Place ${MKL[pm.kind]}: tap the map, or use</span>`)
+ const dz=pm.kind==="danger";b.innerHTML=(mf?`<span>Minefield: tap each corner on the map, or add corners below (${pm.pts.length} so far)</span>`:`<span>Place ${MKL[pm.kind]}: tap the map, or use</span>`)
+  +(dz?`<select id="pdr" title="Radius" style="flex:1 1 100%">${[100,200,300,500,1000,2000].map(r=>`<option value="${r}"${r===(pm.r||300)?" selected":""}>Radius ${r} m</option>`).join("")}</select>`:"")
   +`<button id="pcr">⌖ ${mf?"+ ":""}Crosshair</button>`+(mf?"":`<button id="pme">📍 My position</button>`)+`<button id="pco">⌨ ${mf?"+ ":""}Coordinates</button>`
   +(mf?`<button id="pu">Undo</button><button class="pri" id="pf">Finish</button>`:"")+`<button id="pc">Cancel</button>`;
  $("pc").onclick=()=>{pm=null;placebar()};
@@ -305,7 +310,7 @@ function placebar(){const b=$("placebar");if(!pm){b.style.display="none";layers.
  if($("pf"))$("pf").onclick=()=>{if(pm.pts.length<3)return toast("Add at least 3 corners");const poly=pm.pts,k=pm.kind;pm=null;placebar();markForm(k,{poly,m:toMGRS(...poly[0])})};
  $("pcr").onclick=()=>{const c=map.getCenter();pmTap({lat:c.lat,lng:c.lng})};
  $("pco").onclick=coordEntry;
- if($("pme"))$("pme").onclick=myPos}
+ if($("pme"))$("pme").onclick=myPos;if($("pdr"))$("pdr").onchange=e=>pm.r=+e.target.value}
 // Own position: a patrol's tracked position, otherwise (e.g. Command) the device GPS.
 function myPos(){const P=patrols[me.name];if(me.role==="user"&&P)return pmPoint(P.pos);
  if(!navigator.geolocation)return toast("GPS not available on this device");toast("Getting your GPS position…");
@@ -315,10 +320,13 @@ function coordEntry(){const b=$("placebar");
  $("pcv").focus();const go=()=>{const p=parseCoord($("pcv").value);if(!p)return toast("Not valid. Use MGRS (34T FL 12345 67890) or lat, lon (40.6401, 22.9444)");
   map.setView(p,Math.max(map.getZoom(),15));pmTap({lat:p[0],lng:p[1]})};
  $("pcg").onclick=go;$("pcv").onkeydown=e=>{if(e.key==="Enter")go()};$("pcb").onclick=placebar}
-function pmPoint(pos){const k=pm.kind;pm=null;placebar();markForm(k,{pos,m:toMGRS(...pos)})}
+function pmPoint(pos){const k=pm.kind,r=pm.r||300;pm=null;placebar();
+ if(k==="danger"){send({t:"danger",c:pos,r,m:toMGRS(...pos)});return toast("Danger zone "+r+" m sent to all units","sos")}
+ markForm(k,{pos,m:toMGRS(...pos)})}
 function pmDraw(){layers.x.clearLayers();if(pm.pts.length>1)L.polyline(pm.pts.length>2?pm.pts.concat([pm.pts[0]]):pm.pts,{color:"#f0a030",dashArray:"6 6"}).addTo(layers.x);pm.pts.forEach(q=>L.circleMarker(q,{radius:5,color:"#f0a030"}).addTo(layers.x))}
 function pmTap(ll){if(pm.kind==="minefield"){pm.pts.push([ll.lat,ll.lng]);pmDraw();placebar()}else pmPoint([ll.lat,ll.lng])}
 function buildMk(){const ks=[["cff","Orders – Call for fire",mkSym({kind:"cff"})],["medevac","MEDEVAC 9-line",mkSym({kind:"medevac"})],["enemy","Enemy unit",hsym({role:"Infantry"},1)],["drone","Drone sighting",mkSym({kind:"drone"})],["ied","IED",mkSym({kind:"ied"})],["minefield","Minefield",SVGX('<polygon points="8,40 20,10 48,16 52,42" fill="none" stroke-dasharray="6 4"/><text x="30" y="34" text-anchor="middle" font-size="16" font-weight="800" fill="#e5483a" stroke="none">M</text>',"#e5483a")],["aed","AED",mkSym({kind:"aed"})]];
+ if(me.role==="admin")ks.splice(2,0,["danger","Danger zone",SVGX('<circle cx="30" cy="28" r="22" fill="#e5483a44" stroke-dasharray="5 4"/><text x="30" y="35" text-anchor="middle" font-size="20" font-weight="900" fill="#e5483a" stroke="none">!</text>',"#e5483a")]);
  $("mkmenu").innerHTML=ks.map(k=>`<div class="mki" data-k="${k[0]}"><span class="s">${k[2]}</span>${k[1]}</div>`).join("");
  $("mkmenu").querySelectorAll(".mki").forEach(d=>d.onclick=()=>startMark(d.dataset.k));
  $("mk").onclick=()=>{const m=$("mkmenu");m.style.display=m.style.display==="block"?"none":"block"}}
@@ -331,7 +339,7 @@ function initMap(){map=L.map("map",{zoomControl:false}).setView(base,14);
  layers.p=L.layerGroup().addTo(map);layers.r=L.layerGroup().addTo(map);layers.d=L.layerGroup().addTo(map);layers.t=L.layerGroup().addTo(map);layers.s=L.layerGroup().addTo(map);layers.k=L.layerGroup().addTo(map);layers.x=L.layerGroup().addTo(map);
  const upd=()=>{const c=map.getCenter();$("mgrs").textContent=toMGRS(c.lat,c.lng)};map.on("move",upd);upd();
  map.on("click",e=>mapTap(e.latlng));[0,100,400,1000].forEach(t=>setTimeout(()=>map.invalidateSize(),t));window.addEventListener("resize",()=>map.invalidateSize())}
-function patrolPopup(n){const p=patrols[n];return `<b>${esc(n)}</b><br>Men: ${p.men}<br>Role: ${esc(p.role)}<br>Status: ${esc(p.status||"—")}<br>Last seen: ${ago(p.seen)}<br>${p.names.map(esc).join(", ")}<br><code>${toMGRS(...p.pos)}</code>`+(me.role==="admin"?`<br><button onclick="selPatrol('${n}')">Send order</button>`:"")}
+function patrolPopup(n){const p=patrols[n];return `<b>${esc(n)}</b><br>Men: ${p.men}<br>Role: ${esc(p.role)}<br>Status: ${esc(p.status||"—")}<br>Last seen: ${ago(p.seen)}<br>${p.names.map(esc).join(", ")}<br><code>${toMGRS(...p.pos)}</code>`+(me.role==="admin"?`<br><button class="pri" onclick="orders('${n}')">📋 Orders</button> <button onclick="selPatrol('${n}')">💬 Chat</button>`:"")}
 function drawPatrols(){if(!layers.p)return;renderTeams();layers.p.clearLayers();layers.t.clearLayers();
  for(const n in patrols){const p=patrols[n],s=sos[n],col=s?"#e5483a":(STAT[p.status]||"#8fbf7a");
   if(p.trail&&p.trail.length>1)L.polyline(p.trail,{color:col,weight:3,opacity:.7}).addTo(layers.t);
@@ -350,9 +358,62 @@ async function saveArea(){const t=tilesets.find(t=>map.hasLayer(t.layer))||tiles
  if(!confirm(`Save ${urls.length} map tiles (zoom ${z0}–${z1}) of "${t.title}" for offline use?`))return;
  let done=0;const total=urls.length,work=async()=>{while(urls.length){try{await fetch(urls.pop(),{mode:"no-cors"})}catch(e){}if(++done%50===0)toast(`Saving map: ${done}/${total}`)}};
  await Promise.all([0,1,2,3].map(work));toast(`Saved ${total} tiles for offline use`)}
-function drawRoute(o){layers.r.clearLayers();
- L.polyline([o.A,o.B],{color:"#5aa9d6",weight:5,dashArray:"10 8"}).addTo(layers.r);
- L.marker(o.A).bindTooltip("A",{permanent:true}).addTo(layers.r);L.marker(o.B).bindTooltip("B",{permanent:true}).addTo(layers.r)}
+const routes={};
+function drawRoute(o){if(o)routes[o.to||"ALL"]=o;layers.r.clearLayers();
+ for(const k in routes){const r=routes[k],pts=r.path&&r.path.length>1?r.path:[r.A,r.B],c=r.mode==="direct"||!r.path?"#f5a524":"#2f9bff";
+  L.polyline(pts,{color:"#000",weight:9,opacity:.45}).addTo(layers.r);
+  L.polyline(pts,{color:c,weight:5,dashArray:r.path?null:"10 8"}).bindPopup(routeInfo(r)).addTo(layers.r);
+  const pin=(p,t,col)=>L.marker(p,{icon:L.divIcon({className:"",iconSize:[0,0],html:`<div style="margin:-13px 0 0 -13px;width:26px;height:26px;border-radius:50%;background:${col};border:2px solid #fff;color:#fff;font:800 12px/22px system-ui;text-align:center;box-shadow:0 2px 6px #000a">${t}</div>`})}).bindPopup(routeInfo(r)).addTo(layers.r);
+  pin(r.A,"A","#2f9bff");pin(r.B,"B","#22c55e");
+  L.marker(r.B,{icon:L.divIcon({className:"",iconSize:[0,0],html:`<div class="lbl" style="transform:translate(-50%,-40px);border-color:#22c55e">${esc(k)} ▸ OBJ</div>`})}).addTo(layers.r)}}
+const routeInfo=r=>`<b>Move order → ${esc(r.to||"ALL")}</b><br>A <code>${esc(r.a)}</code><br>B <code>${esc(r.b)}</code>`+(r.km!=null?`<br>${r.km} km${r.min!=null?" · ~"+r.min+" min":""} · ${r.mode==="car"?"vehicle":r.mode==="foot"?"on foot":"direct line"}`:"")+(r.text?`<br>“${esc(r.text)}”`:"");
+function showRoute(k){const r=routes[k];if(!r)return;show("map");map.fitBounds(L.latLngBounds(r.path||[r.A,r.B]),{padding:[50,50],maxZoom:17})}
+// Road route from OpenStreetMap routing (FOSSGIS servers); straight line if it cannot be reached.
+async function roadRoute(A,B,mode){const prof=mode==="car"?"routed-car/route/v1/driving":"routed-foot/route/v1/foot";
+ try{const r=await fetch(`https://routing.openstreetmap.de/${prof}/${A[1]},${A[0]};${B[1]},${B[0]}?overview=full&geometries=geojson`,{signal:AbortSignal.timeout(12000)});
+  const j=await r.json();const rt=j.routes&&j.routes[0];if(!rt)throw 0;
+  let path=rt.geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]);const st=Math.ceil(path.length/1500);if(st>1)path=path.filter((p,i)=>i%st===0||i===path.length-1);
+  path.unshift(A);path.push(B);return{path,km:+(rt.distance/1000).toFixed(2),min:Math.round(rt.duration/60),mode}}
+ catch(e){const d=map.distance(A,B)/1000;return{path:[A,B],km:+d.toFixed(2),min:Math.round(d/(mode==="car"?40:4.5)*60),mode:"direct",offline:true}}}
+// ---------- Team orders (Command) ----------
+const QUICK=["Hold position","Continue mission","Return to base","Check in now","Send SITREP","Take cover","Observe and report","Halt and await orders"];
+let pick=null;
+function orders(n){const P=patrols[n];if(!P)return;map.closePopup();const s=$("sheet");s.style.display="block";
+ s.innerHTML=`<div class="panel"><b>Orders</b><div class="card" style="display:flex;gap:12px;align-items:center"><div style="width:48px;height:37px;line-height:0">${nato(P)}</div><div style="flex:1"><div style="font-size:18px;font-weight:700">${esc(n)}</div><small style="color:var(--mut)">${P.men} men · ${esc(P.role)} · ${esc(P.status||"—")} · <span class="mono">${toMGRS(...P.pos)}</span></small></div></div>
+ <div class="card" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>👁 Sees other units</b><br><small style="color:var(--mut)">${P.see?"Can see all units, positions and broadcasts":"Sees only itself and Command"}</small></div><button id="osee" class="${P.see?"on":""}" style="flex:none">${P.see?"ON":"OFF"}</button></div>
+ <b class="h">Movement</b><div class="card"><label style="margin-top:0">Travel by</label><div class="g2"><button data-mo="foot" class="on">🚶 On foot</button><button data-mo="car">🚙 Vehicle</button></div>
+ <label>Order note (optional)</label><input id="onote" placeholder="e.g. Move to the bridge and hold">
+ <div class="g2" style="margin-top:12px"><button class="pri" id="omv">🧭 Move to point</button><button id="oab">↔ From A to B</button></div>
+ ${routes[n]?`<p style="margin:10px 0 0"><button id="oshow" style="width:100%">🗺 Show current route</button></p>`:""}</div>
+ <b class="h">Quick orders</b><div class="g2">${QUICK.map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+ <div class="card" style="margin-top:10px;display:flex;gap:6px"><input id="otxt" placeholder="Custom order…"><button class="pri" id="osend" style="flex:none">➤</button></div>
+ <p><button id="ocl" style="width:100%">Close</button></p></div>`;
+ let mode="foot";s.querySelectorAll("[data-mo]").forEach(b=>b.onclick=()=>{mode=b.dataset.mo;s.querySelectorAll("[data-mo]").forEach(x=>x.classList.toggle("on",x===b))});
+ const ord=t=>{send({t:"order",to:n,text:t});toast("Order sent to "+n+": "+t);s.style.display="none"};
+ s.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>ord(b.dataset.q));
+ $("osend").onclick=()=>{const t=$("otxt").value.trim();if(t)ord(t)};$("ocl").onclick=()=>s.style.display="none";
+ if($("oshow"))$("oshow").onclick=()=>{s.style.display="none";showRoute(n)};
+ const start=ab=>{pm=null;placebar();pick={team:n,mode,note:$("onote").value.trim(),pts:ab?[]:[P.pos.slice()]};s.style.display="none";show("map");
+  if(!ab)L.circleMarker(P.pos,{radius:7,color:"#2f9bff",weight:3}).addTo(layers.x);pickBar()};
+ $("omv").onclick=()=>start(false);$("oab").onclick=()=>start(true);
+ $("osee").onclick=()=>{const d={men:P.men,role:P.role,names:P.names,pos:P.pos,see:!P.see};send({t:"team",old:n,key:n,data:d});toast(n+(d.see?" can now see other units":" now sees only itself and Command"));s.style.display="none"}}
+function pickBar(){const b=$("placebar");if(!pick){b.style.display="none";layers.x.clearLayers();return}
+ b.style.display="flex";
+ b.innerHTML=`<span><b>${esc(pick.team)}</b> · tap the ${pick.pts.length?"destination (B)":"start point (A)"} on the map, or use</span><button id="pcr">⌖ Crosshair</button><button id="pco">⌨ Coordinates</button><button id="pc">Cancel</button>`;
+ $("pc").onclick=()=>{pick=null;pickBar()};$("pcr").onclick=()=>{const c=map.getCenter();pickTap([c.lat,c.lng])};
+ $("pco").onclick=()=>{b.innerHTML=`<input id="pcv" type="text" autocapitalize="characters" autocorrect="off" placeholder="34T FL 12345 67890  or  40.6401, 22.9444" style="flex:1 1 100%"><button class="pri" id="pcg">Set</button><button id="pcb">Back</button>`;$("pcv").focus();
+  const go=()=>{const p=parseCoord($("pcv").value);if(!p)return toast("Not valid. Use MGRS or lat, lon");map.setView(p,Math.max(map.getZoom(),15));pickTap(p)};$("pcg").onclick=go;$("pcv").onkeydown=e=>{if(e.key==="Enter")go()};$("pcb").onclick=pickBar}}
+async function pickTap(p){if(!pick||pick.busy)return;pick.pts.push(p);layers.x.clearLayers();pick.pts.forEach((q,i)=>L.circleMarker(q,{radius:7,color:i?"#22c55e":"#2f9bff",weight:3}).addTo(layers.x));
+ if(pick.pts.length<2)return pickBar();
+ const [A,B]=pick.pts,pk=pick,b=$("placebar");pk.busy=true;b.innerHTML=`<span>Finding the ${pk.mode==="car"?"road":"walking"} route…</span>`;
+ const rt=await roadRoute(A,B,pk.mode);if(pick!==pk)return;
+ layers.x.clearLayers();L.polyline(rt.path,{color:"#000",weight:9,opacity:.4}).addTo(layers.x);L.polyline(rt.path,{color:rt.offline?"#f5a524":"#2f9bff",weight:5}).addTo(layers.x);
+ map.fitBounds(L.latLngBounds(rt.path),{padding:[50,90],maxZoom:17});
+ b.innerHTML=`<span><b>${esc(pk.team)}</b> · ${rt.km} km · ~${rt.min} min · ${rt.offline?"<b style='color:var(--warn)'>routing service unreachable: straight line</b>":pk.mode==="car"?"by road":"on foot"}</span><button class="pri" id="rsend">➤ Send move order</button><button id="rredo">↺ Pick again</button><button id="pc">Cancel</button>`;
+ $("pc").onclick=()=>{pick=null;pickBar()};
+ $("rredo").onclick=()=>{pk.busy=false;pk.pts=pk.pts.slice(0,1);layers.x.clearLayers();L.circleMarker(pk.pts[0],{radius:7,color:"#2f9bff",weight:3}).addTo(layers.x);pickBar()};
+ $("rsend").onclick=()=>{send({t:"route",to:pk.team,A,B,a:toMGRS(...A),b:toMGRS(...B),path:rt.path,km:rt.km,min:rt.min,mode:rt.mode,text:pk.note});
+  toast("Move order sent to "+pk.team+" ("+rt.km+" km)");pick=null;pickBar()}}
 function drawDanger(o){L.circle(o.c,{radius:o.r,color:"#e5483a",fillOpacity:.25}).bindTooltip("DANGER "+o.r+"m").addTo(layers.d)}
 // ---------- Reports, timers, export, PIN ----------
 function sitrep(){const s=$("sheet"),p=patrols[me.name];s.style.display="block";
@@ -384,28 +445,26 @@ $("night").onclick=()=>document.body.classList.toggle("night");
 function fillAarTeams(){const e=$("aarT");if(!e)return;const v=e.value;e.innerHTML=Object.keys(patrols).sort().map(n=>`<option>${esc(n)}</option>`).join("");if(v in patrols)e.value=v}
 function refreshTo(){if(me.role!=="admin")return;fillAarTeams();const v=$("to").value;$("to").innerHTML=`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join("");$("to").value=v in patrols||v==="ALL"?v:"ALL"}
 function renderTeams(){const el=$("teams");if(!el)return;const ad=me.role==="admin";
- el.innerHTML=Object.keys(patrols).map(n=>{const p=patrols[n],s=sos[n];return `<div class="tm ${s?"sos":""}" data-n="${esc(n)}"><div style="width:40px;height:31px;line-height:0">${nato(p)}</div><b>${esc(n)}</b><small>${p.men} men · ${esc(p.role)}</small><small style="color:${STAT[p.status]||"var(--mut)"}">${esc(p.status||"—")} · ${ago(p.seen)}</small>${s?`<small>⚠ ${esc(s.kind)}</small>`:""}${ad?`<button data-e="${esc(n)}">Edit</button>`:""}</div>`}).join("")+(ad?`<button class="pri" id="newT">+ New team</button>`:"");
- el.querySelectorAll(".tm").forEach(d=>d.onclick=e=>{if(e.target.dataset.e)return;const n=d.dataset.n;map.flyTo(patrols[n].pos,16);setTimeout(()=>layers.p.eachLayer(l=>{const c=l.getPopup&&l.getPopup();if(c&&String(c.getContent()).startsWith("<b>"+n+"<"))l.openPopup()}),900)});
+ el.innerHTML=Object.keys(patrols).map(n=>{const p=patrols[n],s=sos[n];return `<div class="tm ${s?"sos":""}" data-n="${esc(n)}"><div style="width:40px;height:31px;line-height:0">${nato(p)}</div><b>${esc(n)}${ad&&p.see?" 👁":""}</b><small>${p.men} men · ${esc(p.role)}</small><small style="color:${STAT[p.status]||"var(--mut)"}">${esc(p.status||"—")} · ${ago(p.seen)}</small>${s?`<small>⚠ ${esc(s.kind)}</small>`:""}${ad?`<button class="pri" data-o="${esc(n)}">📋 Orders</button><button data-e="${esc(n)}">✎ Edit</button>`:""}</div>`}).join("")+(ad?`<button class="pri" id="newT">+ New team</button>`:"");
+ el.querySelectorAll("[data-o]").forEach(b=>b.onclick=e=>{e.stopPropagation();orders(b.dataset.o)});
+ el.querySelectorAll(".tm").forEach(d=>d.onclick=e=>{if(e.target.dataset.e||e.target.dataset.o)return;const n=d.dataset.n;map.flyTo(patrols[n].pos,16);setTimeout(()=>layers.p.eachLayer(l=>{const c=l.getPopup&&l.getPopup();if(c&&String(c.getContent()).startsWith("<b>"+n+"<"))l.openPopup()}),900)});
  el.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>editTeam(b.dataset.e));
  if($("newT"))$("newT").onclick=()=>editTeam(null)}
 function editTeam(key){const c=map.getCenter(),p=key?patrols[key]:{men:4,role:"Infantry",names:[],pos:[c.lat,c.lng]},s=$("sheet");
  s.style.display="block";
- s.innerHTML=`<div class="panel"><b>${key?"Edit team":"New team"}</b><label>Callsign</label><input id="eN" value="${esc(key||"")}"><label>Role</label>${rolePick("eR",p.role,false)}<label>Number of men</label><input id="eM" type="number" value="${p.men}"><label>Names (comma separated)</label><textarea id="eL" rows="4">${esc(p.names.join(", "))}</textarea>${srv?`<label>Login PIN for this team (6–12 digits${key?", empty = keep current":""})</label><input id="eP" type="password" inputmode="numeric" autocomplete="new-password">`:""}<p><button class="pri" id="eS">Save</button> <button id="eC">Cancel</button> ${key?`<button class="bad" id="eD">Delete</button>`:""}</p></div>`;
+ s.innerHTML=`<div class="panel"><b>${key?"Edit team":"New team"}</b><label>Callsign</label><input id="eN" value="${esc(key||"")}"><label>Role</label>${rolePick("eR",p.role,false)}<label>Number of men</label><input id="eM" type="number" value="${p.men}"><label>Names (comma separated)</label><textarea id="eL" rows="4">${esc(p.names.join(", "))}</textarea>${srv?`<label>Login PIN for this team (6–12 digits${key?", empty = keep current":""})</label><input id="eP" type="password" inputmode="numeric" autocomplete="new-password">`:""}<label class="chk"><input type="checkbox" id="eV" ${p.see?"checked":""}> 👁 Can see other units on the map and their messages</label><p><button class="pri" id="eS">Save</button> <button id="eC">Cancel</button> ${key?`<button class="bad" id="eD">Delete</button>`:""}</p></div>`;
  wireRole("eR");$("eC").onclick=()=>s.style.display="none";
  $("eS").onclick=()=>{const n=$("eN").value.trim().toUpperCase();if(!n)return toast("Enter a callsign");
   if(n!==key&&patrols[n])return toast("That callsign already exists");
   if(srv&&!/^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(n))return toast("Callsign: letters, digits, - and _ only");
   const pin=srv?$("eP").value.trim():"";if(pin&&!/^\d{6,12}$/.test(pin))return toast("PIN must be 6 to 12 digits");
   if(srv&&!key&&!pin)return toast("Set a login PIN so the team can log in");
-  const names=$("eL").value.split(",").map(x=>x.trim()).filter(Boolean),o={t:"team",old:key,key:n,data:{men:+$("eM").value||names.length,role:$("eR").dataset.v||"Patrol",names,pos:p.pos}};
+  const names=$("eL").value.split(",").map(x=>x.trim()).filter(Boolean),o={t:"team",old:key,key:n,data:{men:+$("eM").value||names.length,role:$("eR").dataset.v||"Patrol",names,pos:p.pos,see:$("eV").checked}};
   if(pin)o.pin=pin;send(o);s.style.display="none"};
  if(key)$("eD").onclick=()=>{if(confirm("Delete "+key+"?")){send({t:"delteam",key});s.style.display="none"}}}
 $("tgl").onclick=()=>$("teams").classList.toggle("hide");
 // ---------- Admin tools ----------
-function mapTap(ll){if(pm){pmTap(ll);return}
- if(mode==="route"){tmp.push([ll.lat,ll.lng]);toast(tmp.length===1?"Point A set. Tap point B.":"Point B set.");
-  if(tmp.length===2){const to=$("to").value,o={t:"route",to,A:tmp[0],B:tmp[1],a:toMGRS(...tmp[0]),b:toMGRS(...tmp[1])};send(o);setMode(null)}}
- else if(mode==="danger"){const r=+$("rad").value||300,o={t:"danger",c:[ll.lat,ll.lng],r,m:toMGRS(ll.lat,ll.lng)};send(o);setMode(null)}}
+function mapTap(ll){if(pick){pickTap([ll.lat,ll.lng]);return}if(pm){pmTap(ll);return}}
 function setMode(m){mode=mode===m?null:m;tmp=[];document.querySelectorAll("#mapbar [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));if(mode)toast(mode==="route"?"Tap point A on the map":"Tap the center of the danger area")}
 function selPatrol(n){$("to").value=n;show("chat")}
 // ---------- Chat ----------
@@ -510,7 +569,7 @@ function enterApp(sess){
  const clk=()=>{$("clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})};clk();setInterval(clk,1000);
  initMap();buildMk();drawPatrols();requestUI();badge();if(me.role==="admin")setInterval(overdue,5000);
  $("to").innerHTML=me.role==="admin"?`<option value="ALL">All patrols</option>`+Object.keys(patrols).map(n=>`<option>${esc(n)}</option>`).join(""):`<option>COMMAND</option>`;
- if(me.role==="admin")$("mapbar").innerHTML=`<button data-m="route">↗ Route A→B</button><button data-m="danger">⚠ Danger zone</button><select id="rad" title="Danger zone radius">${[100,200,300,500,1000,2000].map(r=>`<option value="${r}"${r===300?" selected":""}>${r} m</option>`).join("")}</select><button id="locate">⌖ All patrols</button><button id="save">⬇ Offline area</button>`;
+ if(me.role==="admin")$("mapbar").innerHTML=`<span class="lab">Tap a team for orders</span><button id="locate">⌖ All patrols</button><button id="save">⬇ Offline area</button>`;
  else $("mapbar").innerHTML=`<button id="locate">⌖ My position</button><button id="save">⬇ Offline area</button>`;
  $("mapbar").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));$("save").onclick=saveArea;
  $("locate").onclick=()=>{if(me.role!=="admin")return map.flyTo(patrols[me.name].pos,16);const ps=Object.values(patrols).map(p=>p.pos);if(ps.length)map.fitBounds(ps,{padding:[40,40],maxZoom:16})};

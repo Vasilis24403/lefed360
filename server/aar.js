@@ -44,7 +44,7 @@ function describe(e, marks) {
     case 'sitrep': return `CONTACT REPORT${to}: ${e.size} observed, ${e.act}, heading ${e.dir}${e.notes ? ' — ' + one(e.notes) : ''}`;
     case 'sos': return `REQUEST${to}: ${e.kind}`;
     case 'clear': return e.who === e.from ? `REQUEST CANCELLED by ${e.who}` : `REQUEST RESOLVED for ${e.who}`;
-    case 'route': return `ROUTE${to}: ${e.a} → ${e.b}`;
+    case 'route': return `MOVE ORDER${to}: ${e.a} → ${e.b}${e.km != null ? ` (${e.km} km${e.min != null ? ', ~' + e.min + ' min' : ''}, ${e.mode === 'car' ? 'vehicle' : e.mode === 'foot' ? 'on foot' : 'direct line'})` : ''}${e.text ? ' — ' + one(e.text) : ''}`;
     case 'danger': return `DANGER AREA: radius ${e.r} m`;
     case 'mark': {
       const f = Object.entries(e.f || {}).filter(([, v]) => one(v)).map(([k, v]) => `${k}=${one(v)}`).join('; ');

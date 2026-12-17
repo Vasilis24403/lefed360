@@ -1,0 +1,17 @@
+[Unit]
+Description=C3 Patrol server
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/c3/server
+Environment=PORT=8080 HOST=127.0.0.1 TRUST_PROXY=1
+ExecStart=/usr/bin/node server.js
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/ubuntu/c3/server/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

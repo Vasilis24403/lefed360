@@ -1,0 +1,4 @@
+# Fixed address with a free DuckDNS name (point it at the VM's public IP, open ports 80 and 443).
+yourname.duckdns.org {
+    reverse_proxy 127.0.0.1:8080
+}

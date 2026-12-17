@@ -1,0 +1,10 @@
+[Unit]
+Description=Cloudflare Quick Tunnel for C3 Patrol (free https address)
+After=c3patrol.service
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

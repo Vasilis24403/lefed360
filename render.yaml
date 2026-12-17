@@ -1,0 +1,17 @@
+# Render Blueprint: the Node server lives in server/, not the repo root.
+services:
+  - type: web
+    name: c3patrol
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22.14.0"
+      - key: ADMIN_NAME
+        value: COMMAND
+      - key: ADMIN_PIN
+        sync: false   # set in the dashboard: 6-12 digits

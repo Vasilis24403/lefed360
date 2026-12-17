@@ -89,7 +89,9 @@ let patrols={ALPHA:{men:4,role:"Recon",names:["Sgt. Papas","Cpl. Nikou","Pvt. Io
  BRAVO:{men:6,role:"Infantry",names:["Lt. Kosta","Sgt. Ilias","Cpl. Reza","Pvt. Mark","Pvt. Leo","Pvt. Sam"],pos:[40.636,22.952]},
  CHARLIE:{men:3,role:"Medic",names:["Sgt. Elena","Cpl. Tomas","Pvt. Ari"],pos:[40.632,22.934]}};
 let me={role:"admin",name:"COMMAND"},sos={},layers={},mode=null,tmp=[],map,msgs=[],logAll=[],marks={},pm=null,ci={min:0,last:Date.now(),warned:false};
-const STAT={Moving:'#8fbf7a',Halted:'#5aa9d6','In contact':'#e5483a','Low supplies':'#f0a030'},ROLEICO=r=>/recon/i.test(r)?'🔭':/medic/i.test(r)?'✚':/inf/i.test(r)?'🪖':'▲',ago=t=>{if(!t)return'no data';const x=Math.round((Date.now()-t)/1e3);return x<90?x+'s ago':Math.round(x/60)+' min ago'};
+const STAT={Moving:'#8fbf7a',Halted:'#5aa9d6','In contact':'#e5483a','Low supplies':'#f0a030'},ROLEICO=r=>/recon/i.test(r)?'🔭':/medic/i.test(r)?'✚':/inf/i.test
+
+(r)?'🪖':'▲',ago=t=>{if(!t)return'no data';const x=Math.round((Date.now()-t)/1e3);return x<90?x+'s ago':Math.round(x/60)+' min ago'};
 const send=o=>{o.role=me.role;o.from=me.name;o.ts=Date.now();bc.postMessage(o);handle(o,true)};
 bc.onmessage=e=>handle(e.data,false);
 const forMe=o=>!o.to||o.to==="ALL"||o.to===me.name||o.from===me.name;

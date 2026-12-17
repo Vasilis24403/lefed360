@@ -103,11 +103,12 @@ function clean(e, me) {
     case 'msg': case 'order':
       if (e.t === 'order') adminOnly();
       o.to = dest(e.to); o.text = str(e.text, 4000, 'text');
+      if (e.pos != null) { o.pos = ll(e.pos, 'pos'); o.m = mgrs(e.m, 'MGRS'); } // shared coordinates
       if (e.data != null) {
         need(typeof e.data === 'string' && e.data.length <= MAX_EVENT && DATA_URL.test(e.data), 'bad attachment');
         need(typeof e.mime === 'string' && MIME.test(e.mime), 'bad mime');
         o.data = e.data; o.mime = e.mime; o.fname = str(e.fname, 200, 'file name') || 'file';
-      } else need(o.text.trim(), 'empty message');
+      } else need(o.text.trim() || o.pos, 'empty message');
       break;
     case 'sitrep':
       o.to = dest(e.to); o.pos = ll(e.pos, 'pos'); o.m = mgrs(e.m, 'MGRS');

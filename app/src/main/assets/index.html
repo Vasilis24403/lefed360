@@ -58,6 +58,7 @@ nav button.act{color:var(--acc)}nav button.act:after{content:"";position:absolut
 .m a{color:#8cc8ff}
 .compose{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line);align-items:center}.compose input[type=text]{flex:1;min-width:0;border-radius:22px;padding:11px 16px}
 .compose button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:19px}
+.loc{display:flex;gap:10px;align-items:center;margin-top:6px;padding:8px 10px;border:1px solid #2f9bff66;background:#0b2238;border-radius:8px;cursor:pointer}.loc>span{font-size:22px}.loc b{display:block;color:#cfe6ff;font-size:14px}.loc small{display:block;margin:0;font-size:11px}
 #recbar{display:none;align-items:center;gap:10px;padding:8px 12px;background:#2a1214;border-top:1px solid var(--bad)}
 #recbar.on{display:flex}#recbar b{flex:1;font-family:var(--mono);color:#ffb4b4}#recbar b:before{content:"●";color:var(--bad);margin-right:8px;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.2}}
@@ -118,7 +119,7 @@ body.night .m.me{background:#2a0b0b;border-color:#4a1414}body.night button.pri{c
  <main>
   <div class="view act" id="v-map"><div class="bar" id="mapbar"></div><div style="position:relative;flex:1;display:flex"><div id="map"></div><div class="crosshair"></div><div id="teams" class="hide"></div><button id="mk" class="pri">☰ Mark</button><div id="mkmenu"></div><div id="placebar"></div><div id="sheet"></div></div></div>
   <div class="view" id="v-chat"><div class="bar"><span class="lab">To</span><select id="to"></select></div><div id="log"></div><div id="recbar"><b id="recT">REC 0:00</b><button id="recX">✕ Cancel</button><button class="pri" id="recS">■ Send</button></div>
-   <div class="compose"><button id="camB" title="Take photo">📷</button><button id="fileB" title="Photo or file">📎</button><input type="file" id="file" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send" title="Send">➤</button></div></div>
+   <div class="compose"><button id="locB" title="Send my coordinates">📍</button><button id="camB" title="Take photo">📷</button><button id="fileB" title="Photo or file">📎</button><input type="file" id="file" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="text" id="txt" placeholder="Message / order"><button id="mic">🎤</button><button class="pri" id="send" title="Send">➤</button></div></div>
   <div class="view" id="v-req"></div>
   <div class="view" id="v-alerts"><div class="panel"><b>Active requests</b><div id="alerts"></div></div><div class="panel"><b>Notifications</b><div id="notifs"></div></div></div>
   <div class="view" id="v-aar"><div class="panel"><b>After action report</b><div class="card"><p style="margin:0 0 6px;color:var(--mut)">Timeline of everything for the patrol, with times, coordinates (lat/lon + MGRS) and its movement log.</p><div id="aarTeamW"><label>Team</label><select id="aarT"></select></div><div class="g2" style="margin-top:12px"><button id="aarV">Preview</button><button class="pri" id="aarB">⬇ Save .txt</button></div></div><pre id="aarOut" hidden></pre></div></div>
@@ -221,7 +222,7 @@ function handle(o,mine){
  else if(o.t==="team"){if(o.old&&o.old!==o.key){delete patrols[o.old];if(sos[o.old]){sos[o.key]=sos[o.old];delete sos[o.old]}}patrols[o.key]=o.data;refreshTo();drawPatrols()}
  else if(o.t==="delteam"){delete patrols[o.key];delete sos[o.key];refreshTo();drawPatrols()}
  else if(o.t==="clear"){const had=sos[o.who];delete sos[o.who];drawPatrols();if(!mine&&had)notify(o,(o.who===o.from?"Cancelled own request: ":"Resolved "+o.who+": ")+had.kind)}
- else if((o.t==="msg"||o.t==="order")&&!mine&&forMe(o)){const mt=String(o.mime||""),att=o.data?(mt.startsWith("image")?"📷 Photo":mt.startsWith("audio")?"🎤 Voice message":"📎 "+(o.fname||"File")):"";notify(o,(o.t==="order"?"ORDER: ":"Message: ")+[o.text,att].filter(Boolean).join(" · "),o.t==="order"?"sos":"");if(att&&!quiet)toast(att+" from "+o.from)}
+ else if((o.t==="msg"||o.t==="order")&&!mine&&forMe(o)){const mt=String(o.mime||""),att=o.data?(mt.startsWith("image")?"📷 Photo":mt.startsWith("audio")?"🎤 Voice message":"📎 "+(o.fname||"File")):o.pos?"📍 Coordinates "+o.m:"";notify(o,(o.t==="order"?"ORDER: ":"Message: ")+[o.text,att].filter(Boolean).join(" · "),o.t==="order"?"sos":"");if(att&&!quiet)toast(att+" from "+o.from)}
  if(["msg","order","sos","route","sitrep","mark"].includes(o.t)&&forMe(o)){msgs.push(o);addMsg(o)}
 }
 // ---------- NATO (APP-6) symbols ----------
@@ -474,11 +475,18 @@ function addMsg(o){const d=document.createElement("div"),mine=o.from===me.name;
  let b=o.t==="sos"?`<b>${esc(o.kind)}</b> at ${esc(o.m)}`:o.t==="sitrep"?`<b>Contact report</b>: ${esc(o.size)} · ${esc(o.act)} · heading ${esc(o.dir)} at ${esc(o.m)}<br>${esc(o.notes||"")}`:o.t==="route"?`<b>Route</b> A ${esc(o.a)} → B ${esc(o.b)}`:esc(o.text||"");
  if(o.data&&/^data:/.test(o.data)){const mt=String(o.mime||""),u=esc(o.data);if(mt.startsWith("audio"))b+=`<audio controls src="${u}"></audio>`;else if(mt.startsWith("image"))b+=`<img src="${u}" alt="photo" onclick="window.open(this.src)">`;else b+=`<br><a download="${esc(o.fname)}" href="${u}">📄 ${esc(o.fname)}</a>`}
  const st=mine&&srv?`<span class="st" data-u="${esc(o.uid)}">${outbox.some(x=>x.uid===o.uid)?"⏳":"✓"}</span>`:"";
+ if((o.t==="msg"||o.t==="order")&&o.pos)b+=`<div class="loc" data-lat="${+o.pos[0]}" data-lng="${+o.pos[1]}"><span>📍</span><div><b class="mono">${esc(o.m)}</b><small>${(+o.pos[0]).toFixed(5)}, ${(+o.pos[1]).toFixed(5)} · tap to show on map</small></div></div>`;
  d.innerHTML=`<small><span>${esc(o.from)}${o.to&&o.to!=="ALL"?" → "+esc(o.to):o.to==="ALL"?" → ALL":""}</span><span>${new Date(o.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span>${st}</small>${b}`;
  $("log").appendChild(d);$("log").scrollTop=1e9}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dest=()=>me.role==="admin"?$("to").value:"COMMAND";
 function sendText(){const v=$("txt").value.trim();if(!v)return;send({t:me.role==="admin"?"order":"msg",to:dest(),text:v});$("txt").value=""}
+// One-tap coordinates: a patrol's tracked position; Command's phone GPS, or the map crosshair if there is no fix.
+async function sendLoc(){const out=(pos,how)=>{send({t:"msg",to:dest(),text:how||"",pos,m:toMGRS(...pos)});toast("📍 Coordinates sent to "+dest()+": "+toMGRS(...pos))};
+ const P=patrols[me.name];if(me.role==="user"&&P&&P.gotFix)return out(P.pos);
+ toast("Getting your GPS position…");
+ const fix=await new Promise(r=>{if(!navigator.geolocation)return r(null);navigator.geolocation.getCurrentPosition(g=>r([g.coords.latitude,g.coords.longitude]),()=>r(null),{enableHighAccuracy:true,timeout:8000,maximumAge:30000})});
+ if(fix)return out(fix);const c=map.getCenter();out([c.lat,c.lng],"Map point (crosshair)")}
 const MAX_ATT=6*1024*1024,EXT={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",gif:"image/gif",pdf:"application/pdf",m4a:"audio/mp4",mp3:"audio/mpeg",ogg:"audio/ogg",webm:"audio/webm",txt:"text/plain"};
 function sendBlob(blob,fname,mime){mime=mime||blob.type||EXT[(String(fname).split(".").pop()||"").toLowerCase()]||"application/octet-stream";
  if(blob.size>MAX_ATT)return toast(`Too large to send (${(blob.size/1048576).toFixed(1)} MB, max 6 MB)`,"sos");
@@ -574,12 +582,13 @@ function enterApp(sess){
  else $("mapbar").innerHTML=`<button id="locate">⌖ My position</button><button id="save">⬇ Offline area</button>`;
  $("mapbar").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(b.dataset.m));$("save").onclick=saveArea;
  $("locate").onclick=()=>{if(me.role!=="admin")return map.flyTo(patrols[me.name].pos,16);const ps=Object.values(patrols).map(p=>p.pos);if(ps.length)map.fitBounds(ps,{padding:[40,40],maxZoom:16})};
- if(me.role==="user"){const rep=pos=>{const P=patrols[me.name];if(!P)return;P.pos=pos;if(!nativePos())send({t:"pos",pos});drawPatrols()};window.nativePos=(la,lo)=>{if($("gpsMode").value==="gps")rep([la,lo])};
+ if(me.role==="user"){const rep=pos=>{const P=patrols[me.name];if(!P)return;P.pos=pos;P.gotFix=1;if(!nativePos())send({t:"pos",pos});drawPatrols()};window.nativePos=(la,lo)=>{if($("gpsMode").value==="gps")rep([la,lo])};
   if($("gpsMode").value==="gps"&&navigator.geolocation){navigator.geolocation.watchPosition(g=>rep([g.coords.latitude,g.coords.longitude]),()=>toast("GPS unavailable, check location permission"),{enableHighAccuracy:true});map.setView(patrols[me.name].pos,15)}
   else setInterval(()=>{const P=patrols[me.name];if(!P)return;const p=P.pos;rep([p[0]+(Math.random()-.5)*.0006,p[1]+(Math.random()-.5)*.0006])},3000)}
  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
  $("send").onclick=sendText;$("txt").onkeydown=e=>e.key==="Enter"&&sendText();$("mic").onclick=toggleMic;
- $("fileB").onclick=()=>$("file").click();$("camB").onclick=()=>$("cam").click();
+ $("fileB").onclick=()=>$("file").click();$("camB").onclick=()=>$("cam").click();$("locB").onclick=sendLoc;
+ $("log").addEventListener("click",e=>{const l=e.target.closest(".loc");if(!l)return;const p=[+l.dataset.lat,+l.dataset.lng];show("map");map.flyTo(p,17);L.popup().setLatLng(p).setContent(`📍 <b class="mono">${toMGRS(...p)}</b><br>${p[0].toFixed(5)}, ${p[1].toFixed(5)}`).openOn(map)});
  for(const id of ["file","cam"])$(id).onchange=e=>{const f=e.target.files[0];e.target.value="";sendFile(f)};
  $("recS").onclick=()=>stopRec(false);$("recX").onclick=()=>stopRec(true);
  $("out").onclick=()=>{const n=outbox.length;if(confirm(n?`Log out? ${n} item(s) not yet delivered will be sent at your next login.`:"Log out?"))logout()};

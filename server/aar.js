@@ -39,7 +39,7 @@ function describe(e, marks) {
     case 'checkin': return 'CHECK-IN: OK';
     case 'msg': case 'order': {
       const mt = String(e.mime || ''), att = !e.data ? '' : mt.startsWith('image') ? `PHOTO (${one(e.fname)})` : mt.startsWith('audio') ? `VOICE MESSAGE (${one(e.fname)})` : `FILE ${one(e.fname)}`;
-      return `${e.t === 'order' ? 'ORDER' : 'MESSAGE'}${to}: ${[one(e.text), att].filter(Boolean).join(' + ')}`;
+      return `${e.t === 'order' ? 'ORDER' : 'MESSAGE'}${to}: ${[one(e.text), att, e.pos ? `COORDINATES ${e.m}` : ''].filter(Boolean).join(' + ')}`;
     }
     case 'sitrep': return `CONTACT REPORT${to}: ${e.size} observed, ${e.act}, heading ${e.dir}${e.notes ? ' — ' + one(e.notes) : ''}`;
     case 'sos': return `REQUEST${to}: ${e.kind}`;
